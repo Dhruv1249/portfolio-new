@@ -1,69 +1,300 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight } from "lucide-react";
+import { FEATURED_PROJECTS, PROFILE, PROJECTS, ProjectItem } from "@/data/portfolio";
+import { Preloader } from "@/components/Preloader";
+import { ShaderBackdrop } from "@/components/ShaderBackdrop";
+import { ParticleSculpture } from "@/components/ParticleSculpture";
+import { ProjectMockup } from "@/components/ProjectMockup";
+
+type HoverTarget = ProjectItem | "all-work" | null;
+
+export default function HomePage() {
+  const [bootReady, setBootReady] = useState(false);
+  const [activeTarget, setActiveTarget] = useState<HoverTarget>(null);
+
+  const activeProject =
+    activeTarget && activeTarget !== "all-work" ? activeTarget : null;
+  const isAllWork = activeTarget === "all-work";
+
+  const shaderPrimary: [number, number, number] = activeProject
+    ? activeProject.shaderColors.primary
+    : isAllWork
+      ? [0.42, 0.38, 1.0]
+      : [0.345, 0.302, 1.0];
+
+  const shaderSecondary: [number, number, number] = activeProject
+    ? activeProject.shaderColors.secondary
+    : isAllWork
+      ? [0.05, 0.03, 0.14]
+      : [0.04, 0.02, 0.12];
+
+  const shapeMode = activeProject
+    ? activeProject.layoutVariant === "layoutType2"
+      ? 1
+      : activeProject.layoutVariant === "layoutType3"
+        ? 2
+        : 0
+    : isAllWork
+      ? 2
+      : 0;
+
+  // Keep the 3D particle sculpture centered in open negative space away from each layout's preview card
+  const particleOffsetX = activeProject
+    ? activeProject.layoutVariant === "layoutType1"
+      ? -0.02
+      : activeProject.layoutVariant === "layoutType2"
+        ? -0.04
+        : 0.24
+    : isAllWork
+      ? -0.1
+      : 0.08;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <>
+      <Preloader onComplete={() => setBootReady(true)} />
+
+      <main
+        onMouseLeave={() => setActiveTarget(null)}
+        className="relative min-h-screen lg:h-screen w-full overflow-x-hidden lg:overflow-hidden bg-[#030306] text-white select-none"
+      >
+        {/* Subtle Retina WebGL Atmospheric Backdrop */}
+        <ShaderBackdrop
+          primaryColor={shaderPrimary}
+          secondaryColor={shaderSecondary}
+          className="opacity-35"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        {/* Igloo-Inspired 38,000-Particle 3D Sculpture */}
+        <ParticleSculpture
+          accentColor={shaderPrimary}
+          shapeMode={shapeMode}
+          offsetX={particleOffsetX}
+          className="z-[2]"
+        />
+
+        {/* 12-Column Viewport-Locked Stage */}
+        <div className="pointer-events-none relative z-10 mx-auto h-full max-w-[1600px] px-6 pt-24 pb-8 lg:pt-0 lg:pb-0">
+          {/* Left-Aligned Vertical Pill Stack */}
+          <motion.nav
+            aria-label="Featured projects"
+            initial={{ opacity: 0, x: -8 }}
+            animate={{ opacity: bootReady ? 1 : 0, x: bootReady ? 0 : -8 }}
+            transition={{ duration: 0.6, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-auto relative z-30 mb-10 flex flex-row flex-wrap gap-1.5 lg:fixed lg:left-6 lg:top-1/2 lg:mb-0 lg:-translate-y-1/2 lg:flex-col lg:items-start lg:gap-1.5"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {FEATURED_PROJECTS.map((project) => {
+              const isSelected = activeProject?.slug === project.slug;
+              return (
+                <Link
+                  key={project.slug}
+                  href={`/work/${project.slug}`}
+                  onMouseEnter={() => setActiveTarget(project)}
+                  onFocus={() => setActiveTarget(project)}
+                  className={`flex h-8 items-center whitespace-nowrap rounded-full px-4 text-[15px] font-normal tracking-[-0.01em] backdrop-blur-[14px] transition-all duration-300 ${
+                    isSelected
+                      ? "bg-white text-black shadow-[0_0_24px_rgba(255,255,255,0.28)]"
+                      : "bg-[rgba(185,185,185,0.2)] text-white/95 hover:bg-white/30"
+                  }`}
+                >
+                  {project.name}
+                </Link>
+              );
+            })}
+
+            <Link
+              href="/work"
+              onMouseEnter={() => setActiveTarget("all-work")}
+              onFocus={() => setActiveTarget("all-work")}
+              className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[15px] font-normal tracking-[-0.01em] backdrop-blur-[14px] transition-all duration-300 ${
+                isAllWork
+                  ? "bg-white text-black shadow-[0_0_24px_rgba(255,255,255,0.28)]"
+                  : "bg-[rgba(185,185,185,0.2)] text-white/95 hover:bg-white/30"
+              }`}
+            >
+              <span>All Work</span>
+              <ArrowRight className="h-3.5 w-3.5 opacity-80" />
+            </Link>
+          </motion.nav>
+
+          {/* Center / Full-Viewport Content Switcher */}
+          <AnimatePresence mode="wait">
+            {/* IDLE HERO */}
+            {!activeTarget && (
+              <motion.div
+                key="idle-hero"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                className="relative h-full w-full lg:grid lg:grid-cols-12 lg:gap-6"
+              >
+                <p className="max-w-[260px] text-[16px] leading-[1.4] tracking-[-0.01em] text-[#cac5ca] lg:absolute lg:top-[25vh] lg:left-[58.333%]">
+                  {PROFILE.heroSubline}
+                </p>
+
+                <div className="mt-16 lg:mt-0 lg:col-start-5 lg:col-span-8 lg:self-end lg:pb-[16vh]">
+                  <h1 className="font-editorial text-6xl sm:text-7xl lg:text-[88px] font-light leading-[1.0] tracking-[-0.02em] text-white">
+                    <span className="block">{PROFILE.heroLine1}</span>
+                    <span className="block lg:ml-[200px]">{PROFILE.heroLine2}</span>
+                  </h1>
+                </div>
+
+                <p className="hidden lg:block fixed bottom-6 right-6 font-mono-tech text-[11px] uppercase tracking-widest text-white/40">
+                  Sweep cursor to disperse · Hover pills to inspect
+                </p>
+              </motion.div>
+            )}
+
+            {/* ALL WORK HOVER TAKEOVER */}
+            {isAllWork && (
+              <motion.div
+                key="all-work-preview"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                className="relative h-full w-full lg:grid lg:grid-cols-12 lg:gap-6 lg:items-center"
+              >
+                <div className="lg:col-start-4 lg:col-span-4 space-y-3">
+                  <p className="text-[15px] tracking-[-0.01em] text-[#cac5ca]">
+                    From bare metal to cloud
+                  </p>
+                  <h2 className="font-editorial text-6xl sm:text-7xl lg:text-[88px] font-light leading-[1.05] tracking-[-0.02em]">
+                    All Work
+                  </h2>
+                </div>
+
+                <div className="pointer-events-auto mt-8 lg:mt-0 lg:col-start-8 lg:col-span-5">
+                  <div className="grid grid-cols-3 gap-2 rounded-2xl border border-white/15 bg-black/55 p-4 backdrop-blur-2xl">
+                    {PROJECTS.map((p) => (
+                      <Link
+                        key={p.slug}
+                        href={`/work/${p.slug}`}
+                        className="rounded-xl border border-white/10 bg-white/[0.04] p-3 transition-colors hover:border-[#584dff] hover:bg-[#584dff]/20"
+                      >
+                        <p className="truncate text-xs font-medium text-white">
+                          {p.name}
+                        </p>
+                        <p className="mt-1 truncate font-mono-tech text-[10px] text-white/50">
+                          {p.shortTag}
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* PROJECT HOVER TAKEOVERS */}
+            {activeProject && (
+              <motion.div
+                key={activeProject.slug}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="relative h-full w-full"
+              >
+                {/* layoutType1: Compact bottom-right card leaving center sculpture unobstructed */}
+                {activeProject.layoutVariant === "layoutType1" && (
+                  <div className="relative h-full w-full lg:grid lg:grid-cols-12 lg:gap-6">
+                    <p className="text-[16px] leading-[1.4] tracking-[-0.01em] text-[#cac5ca] lg:col-start-6 lg:col-span-3 lg:pt-[14vh]">
+                      {activeProject.summary}
+                    </p>
+
+                    <h2 className="mt-8 font-editorial text-6xl sm:text-7xl lg:text-[88px] font-light leading-[1.08] tracking-[-0.02em] lg:absolute lg:left-[16.666%] lg:top-[52%] lg:mt-0 lg:-translate-y-1/2">
+                      {activeProject.name}
+                    </h2>
+
+                    <div className="mt-4 space-y-1 text-[15px] leading-[1.45] text-white/75 lg:absolute lg:left-[52%] lg:top-[68%] lg:mt-0 lg:max-w-[220px]">
+                      {activeProject.disciplines.map((d) => (
+                        <p key={d}>{d}</p>
+                      ))}
+                    </div>
+
+                    <div className="mt-8 lg:mt-0 lg:absolute lg:bottom-6 lg:right-0 lg:w-[25%] lg:h-[46vh] flex flex-col justify-end">
+                      <div className="relative h-64 lg:h-full w-full overflow-hidden rounded-2xl border border-white/15 bg-black/75 shadow-2xl backdrop-blur-xl">
+                        <img
+                          src={activeProject.imageSrc}
+                          alt={activeProject.name}
+                          className="h-full w-full object-cover opacity-85"
+                        />
+                        <div className="absolute inset-x-3 bottom-3">
+                          <ProjectMockup type={activeProject.mockupType} compact />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* layoutType2: Compact top-right card, stacked left disciplines, zero collision */}
+                {activeProject.layoutVariant === "layoutType2" && (
+                  <div className="relative h-full w-full">
+                    <div className="space-y-1 text-[15px] leading-[1.45] text-white/75 lg:absolute lg:left-[22%] lg:top-[15vh] lg:max-w-[240px]">
+                      {activeProject.disciplines.map((d) => (
+                        <p key={d}>{d}</p>
+                      ))}
+                    </div>
+
+                    <div className="mt-6 lg:mt-0 lg:absolute lg:top-[11vh] lg:right-0 lg:w-[27%] lg:h-[42vh] overflow-hidden rounded-2xl border border-white/15 bg-black/75 shadow-2xl backdrop-blur-xl">
+                      <img
+                        src={activeProject.imageSrc}
+                        alt={activeProject.name}
+                        className="h-full w-full object-cover opacity-75"
+                      />
+                      <div className="absolute inset-x-3 bottom-3">
+                        <ProjectMockup type={activeProject.mockupType} compact />
+                      </div>
+                    </div>
+
+                    <h2 className="mt-8 font-editorial text-6xl sm:text-7xl lg:text-[88px] font-light leading-[1.08] tracking-[-0.02em] lg:absolute lg:left-[26%] lg:top-[68%] lg:mt-0">
+                      {activeProject.name}
+                    </h2>
+
+                    <p className="mt-4 max-w-[260px] text-[15px] leading-[1.4] tracking-[-0.01em] text-[#cac5ca] lg:absolute lg:bottom-10 lg:right-0">
+                      {activeProject.summary}
+                    </p>
+                  </div>
+                )}
+
+                {/* layoutType3: Compact bottom-left card, sculpture offset right */}
+                {activeProject.layoutVariant === "layoutType3" && (
+                  <div className="relative h-full w-full">
+                    <p className="max-w-[260px] text-[16px] leading-[1.4] tracking-[-0.01em] text-[#cac5ca] lg:absolute lg:left-[28%] lg:top-[15vh]">
+                      {activeProject.summary}
+                    </p>
+
+                    <div className="mt-8 lg:mt-0 lg:absolute lg:bottom-8 lg:left-[16%] lg:w-[26%] lg:h-[44vh] overflow-hidden rounded-2xl border border-white/15 bg-black/75 shadow-2xl backdrop-blur-xl">
+                      <img
+                        src={activeProject.imageSrc}
+                        alt={activeProject.name}
+                        className="h-full w-full object-cover opacity-75"
+                      />
+                      <div className="absolute inset-x-3 bottom-3">
+                        <ProjectMockup type={activeProject.mockupType} compact />
+                      </div>
+                    </div>
+
+                    <h2 className="mt-8 font-editorial text-6xl sm:text-7xl lg:text-[88px] font-light leading-[1.08] tracking-[-0.02em] lg:absolute lg:left-[56%] lg:top-[48%] lg:mt-0">
+                      {activeProject.name}
+                    </h2>
+
+                    <div className="mt-4 space-y-1 text-[15px] leading-[1.45] text-white/75 lg:absolute lg:left-[56%] lg:top-[76%] lg:mt-0">
+                      {activeProject.disciplines.map((d) => (
+                        <p key={d}>{d}</p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </main>
-    </div>
+    </>
   );
 }

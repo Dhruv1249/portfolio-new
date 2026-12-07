@@ -1,0 +1,718 @@
+"use client";
+
+import React, { useEffect, useRef } from "react";
+
+interface ParticleSculptureProps {
+  accentColor?: [number, number, number];
+  shapeMode?: number; // 0 = Faceted Core + Gyro Astrolabe, 1 = Fluted (3,7) Braided Lattice, 2 = Twisted Brutalist Spire
+  offsetX?: number;
+  className?: string;
+}
+
+const VERT_SRC = `
+attribute vec3 a_pos;
+attribute vec3 a_normal;
+attribute float a_energy;
+
+uniform mat4 u_mvp;
+uniform mat3 u_rot;
+uniform float u_pixelRatio;
+
+varying vec3 v_normal;
+varying float v_energy;
+varying float v_depth;
+
+void main() {
+  // Position is in local sculpture space when idle; rotated directly on GPU via u_rot
+  vec3 worldPos = u_rot * a_pos;
+  vec4 clip = u_mvp * vec4(worldPos, 1.0);
+  gl_Position = clip;
+
+  v_normal = normalize(u_rot * a_normal);
+  v_energy = a_energy;
+  v_depth = clamp((clip.z / clip.w) * 0.5 + 0.5, 0.0, 1.0);
+
+  // Dense, solid micro-spheres at rest; subtle flare when dispersed
+  float baseSize = mix(4.25, 2.35, v_depth);
+  float boost = 1.0 + a_energy * 0.65;
+  gl_PointSize = baseSize * boost * u_pixelRatio;
+}
+`;
+
+const FRAG_SRC = `
+precision highp float;
+
+uniform vec3 u_accent;
+varying vec3 v_normal;
+varying float v_energy;
+varying float v_depth;
+
+void main() {
+  vec2 uv = gl_PointCoord * 2.0 - 1.0;
+  float r2 = dot(uv, uv);
+  if (r2 > 1.0) discard;
+
+  float z = sqrt(1.0 - r2);
+  vec3 sphereN = normalize(vec3(uv.x, -uv.y, z));
+  vec3 N = normalize(mix(v_normal, sphereN, 0.48));
+
+  vec3 keyDir = normalize(vec3(-0.58, 0.76, 0.58));
+  vec3 rimDir = normalize(vec3(0.75, -0.25, -0.5));
+
+  float diff = max(dot(N, keyDir), 0.0);
+  float spec = pow(max(dot(reflect(-keyDir, N), vec3(0.0, 0.0, 1.0)), 0.0), 12.0);
+  float rim = pow(max(dot(N, rimDir), 0.0), 2.2);
+  float ao = mix(1.0, 0.48, v_depth);
+
+  vec3 shadowCol = vec3(0.14, 0.15, 0.21);
+  vec3 litCol = vec3(0.76, 0.79, 0.90);
+  vec3 matteSphere = mix(shadowCol, litCol, diff * 0.88 + 0.12) * ao;
+  matteSphere += vec3(0.9, 0.92, 1.0) * spec * 0.42;
+  matteSphere += u_accent * rim * 0.55;
+
+  vec3 hotCore = mix(u_accent * 1.45 + vec3(0.32), vec3(0.97, 0.99, 1.0), 0.78);
+  float e = smoothstep(0.02, 0.58, v_energy);
+  vec3 finalCol = mix(matteSphere, hotCore, e);
+
+  float restAlpha = smoothstep(1.0, 0.72, r2);
+  float mistAlpha = smoothstep(1.0, 0.12, r2) * 0.95;
+  float alpha = mix(restAlpha, mistAlpha, e);
+  if (alpha < 0.25) discard;
+  gl_FragColor = vec4(finalCol, alpha);
+}
+`;
+
+const PARTICLE_COUNT = 38000;
+
+function buildIcosahedronFaces(): Array<
+  [
+    [number, number, number],
+    [number, number, number],
+    [number, number, number],
+    [number, number, number],
+  ]
+> {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const rawVerts: [number, number, number][] = [
+    [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
+    [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
+    [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1],
+  ];
+  const verts = rawVerts.map(([x, y, z]): [number, number, number] => {
+    const l = Math.hypot(x, y, z);
+    return [x / l, y / l, z / l];
+  });
+  const indices: [number, number, number][] = [
+    [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+    [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+    [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+  ];
+  return indices.map(([a, b, c]) => {
+    const va = verts[a];
+    const vb = verts[b];
+    const vc = verts[c];
+    const ux = vb[0] - va[0], uy = vb[1] - va[1], uz = vb[2] - va[2];
+    const vx = vc[0] - va[0], vy = vc[1] - va[1], vz = vc[2] - va[2];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    return [va, vb, vc, [nx, ny, nz]];
+  });
+}
+
+const ICO_FACES = buildIcosahedronFaces();
+
+function rotateVec(
+  x: number,
+  y: number,
+  z: number,
+  rx: number,
+  rz: number
+): [number, number, number] {
+  const cx = Math.cos(rx), sx = Math.sin(rx);
+  const y1 = y * cx - z * sx;
+  const z1 = y * sx + z * cx;
+  const cz = Math.cos(rz), sz = Math.sin(rz);
+  return [x * cz - y1 * sz, x * sz + y1 * cz, z1];
+}
+
+function sampleSculpturePoints(count: number, mode: number): {
+  positions: Float32Array;
+  normals: Float32Array;
+} {
+  const positions = new Float32Array(count * 3);
+  const normals = new Float32Array(count * 3);
+
+  let state = (mode + 1) * 0x9e3779b9;
+  const nextRand = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  for (let i = 0; i < count; i++) {
+    const h1 = nextRand();
+    const h2 = nextRand();
+    const h3 = nextRand();
+
+    let x = 0, y = 0, z = 0;
+    let nx = 0, ny = 0, nz = 1;
+
+    if (mode === 1) {
+      if (i < count * 0.85) {
+        const t = (i / (count * 0.85)) * Math.PI * 2;
+        const v = h2 * Math.PI * 2;
+        const p = 3, q = 7;
+        const R = 1.04 + 0.32 * Math.cos(q * t);
+        const cx = R * Math.cos(p * t);
+        const cy = 0.44 * Math.sin(q * t);
+        const cz = R * Math.sin(p * t);
+
+        const flute = 0.165 * (1 + 0.32 * Math.cos(6 * v));
+        const len = Math.hypot(cx, cz) || 1;
+        const ox = cx / len, oz = cz / len;
+
+        nx = ox * Math.cos(v);
+        ny = Math.sin(v);
+        nz = oz * Math.cos(v);
+
+        x = cx + flute * nx;
+        y = cy + flute * ny;
+        z = cz + flute * nz;
+      } else {
+        const edgeGroup = i % 30;
+        const face = ICO_FACES[edgeGroup % ICO_FACES.length];
+        const a = face[0];
+        const b = face[(edgeGroup % 2) + 1];
+        const s = h1;
+        const r = 1.62;
+        x = (a[0] + (b[0] - a[0]) * s) * r;
+        y = (a[1] + (b[1] - a[1]) * s) * r;
+        z = (a[2] + (b[2] - a[2]) * s) * r;
+        const nl = Math.hypot(x, y, z) || 1;
+        nx = x / nl; ny = y / nl; nz = z / nl;
+      }
+    } else if (mode === 2) {
+      if (i < count * 0.74) {
+        const yFrac = h1 * 2 - 1;
+        const py = yFrac * 1.28;
+        const twist = yFrac * 1.45;
+        const taper = 0.78 - Math.abs(yFrac) * 0.25;
+
+        const side = Math.floor(h2 * 8);
+        const sideT = (h2 * 8) % 1;
+        const ang0 = (side / 8) * Math.PI * 2;
+        const ang1 = ((side + 1) / 8) * Math.PI * 2;
+        const lx = (Math.cos(ang0) * (1 - sideT) + Math.cos(ang1) * sideT) * taper;
+        const lz = (Math.sin(ang0) * (1 - sideT) + Math.sin(ang1) * sideT) * taper;
+
+        const fin = 1.0 + 0.06 * Math.sin(yFrac * Math.PI * 10);
+        const ct = Math.cos(twist), st = Math.sin(twist);
+        x = (lx * ct - lz * st) * fin;
+        z = (lx * st + lz * ct) * fin;
+        y = py;
+
+        const midAng = (ang0 + ang1) * 0.5 + twist;
+        nx = Math.cos(midAng);
+        ny = 0.18 * yFrac;
+        nz = Math.sin(midAng);
+      } else {
+        const ring = i % 2;
+        const ang = h1 * Math.PI * 2;
+        const w = (h2 - 0.5) * 0.09;
+        const rad = ring === 0 ? 1.4 : 1.58;
+        const rx = Math.cos(ang) * rad;
+        const rz = Math.sin(ang) * rad;
+        const ry = w;
+        [x, y, z] = rotateVec(rx, ry, rz, ring === 0 ? 0.65 : -0.55, ring === 0 ? 0.35 : -0.42);
+        nx = Math.cos(ang);
+        ny = 0.2;
+        nz = Math.sin(ang);
+      }
+    } else {
+      if (i < count * 0.46) {
+        const face = ICO_FACES[i % ICO_FACES.length];
+        let u = h1;
+        let v = h2;
+        if (u + v > 1) {
+          u = 1 - u;
+          v = 1 - v;
+        }
+        const w = 1 - u - v;
+        const scale = 0.78;
+        const [a, b, c, fn] = face;
+        x = (a[0] * u + b[0] * v + c[0] * w) * scale;
+        y = (a[1] * u + b[1] * v + c[1] * w) * scale;
+        z = (a[2] * u + b[2] * v + c[2] * w) * scale;
+        nx = fn[0];
+        ny = fn[1];
+        nz = fn[2];
+      } else if (i < count * 0.92) {
+        const ringIdx = i % 3;
+        const ang = h1 * Math.PI * 2;
+        const faceSel = Math.floor(h3 * 4);
+        const ribbon = (h2 - 0.5) * 0.13;
+        const thick = 0.052;
+
+        const baseR = ringIdx === 0 ? 1.1 : ringIdx === 1 ? 1.32 : 1.54;
+        let dr = 0, dy = 0, nr = 0, ndy = 0;
+        if (faceSel === 0) { dr = thick; dy = ribbon; nr = 1; }
+        else if (faceSel === 1) { dr = -thick; dy = ribbon; nr = -1; }
+        else if (faceSel === 2) { dr = ribbon; dy = thick; ndy = 1; }
+        else { dr = ribbon; dy = -thick; ndy = -1; }
+
+        const rr = baseR + dr;
+        const rx = Math.cos(ang) * rr;
+        const rz = Math.sin(ang) * rr;
+        const ry = dy;
+
+        const tilts: [number, number][] = [
+          [0.45, 0.25],
+          [-0.78, 0.62],
+          [1.08, -0.48],
+        ];
+        const [tx, tz] = tilts[ringIdx];
+        [x, y, z] = rotateVec(rx, ry, rz, tx, tz);
+        [nx, ny, nz] = rotateVec(Math.cos(ang) * nr, ndy, Math.sin(ang) * nr, tx, tz);
+      } else {
+        const phi = Math.acos(1 - 2 * h1);
+        const theta = h2 * Math.PI * 2;
+        const rad = 1.68 + (h3 - 0.5) * 0.04;
+        nx = Math.sin(phi) * Math.cos(theta);
+        ny = Math.cos(phi);
+        nz = Math.sin(phi) * Math.sin(theta);
+        x = nx * rad;
+        y = ny * rad;
+        z = nz * rad;
+      }
+    }
+
+    positions[i * 3] = x;
+    positions[i * 3 + 1] = y;
+    positions[i * 3 + 2] = z;
+
+    normals[i * 3] = nx;
+    normals[i * 3 + 1] = ny;
+    normals[i * 3 + 2] = nz;
+  }
+
+  return { positions, normals };
+}
+
+export function ParticleSculpture({
+  accentColor = [0.345, 0.302, 1.0],
+  shapeMode = 0,
+  offsetX = 0.08,
+  className = "",
+}: ParticleSculptureProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const accentRef = useRef(accentColor);
+  const shapeRef = useRef(shapeMode);
+  const offsetXRef = useRef(offsetX);
+  const morphDirtyRef = useRef(false);
+  const targetHomeRef = useRef<{
+    positions: Float32Array;
+    normals: Float32Array;
+  } | null>(null);
+
+  useEffect(() => {
+    accentRef.current = accentColor;
+  }, [accentColor]);
+
+  useEffect(() => {
+    offsetXRef.current = offsetX;
+  }, [offsetX]);
+
+  useEffect(() => {
+    if (shapeRef.current !== shapeMode) {
+      shapeRef.current = shapeMode;
+      targetHomeRef.current = sampleSculpturePoints(PARTICLE_COUNT, shapeMode);
+      morphDirtyRef.current = true;
+    }
+  }, [shapeMode]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const gl = canvas.getContext("webgl", {
+      alpha: true,
+      antialias: false,
+      powerPreference: "high-performance",
+    });
+    if (!gl) return;
+
+    const compile = (type: number, src: string) => {
+      const sh = gl.createShader(type);
+      if (!sh) return null;
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      return sh;
+    };
+
+    const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
+    const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
+    if (!vs || !fs) return;
+
+    const prog = gl.createProgram();
+    if (!prog) return;
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+
+    const initial = sampleSculpturePoints(PARTICLE_COUNT, shapeRef.current);
+    targetHomeRef.current = initial;
+
+    // Physics runs in LOCAL sculpture coordinates so GPU u_rot handles resting rotation at 0 CPU cost
+    const homePos = new Float32Array(initial.positions);
+    const homeNorm = new Float32Array(initial.normals);
+    const curPos = new Float32Array(initial.positions);
+    const vel = new Float32Array(PARTICLE_COUNT * 3);
+    const energy = new Float32Array(PARTICLE_COUNT);
+    const hang = new Float32Array(PARTICLE_COUNT);
+    const seeds = new Float32Array(PARTICLE_COUNT);
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      seeds[i] = Math.random();
+    }
+
+    const posBuf = gl.createBuffer();
+    const normBuf = gl.createBuffer();
+    const energyBuf = gl.createBuffer();
+
+    const aPos = gl.getAttribLocation(prog, "a_pos");
+    const aNorm = gl.getAttribLocation(prog, "a_normal");
+    const aEnergy = gl.getAttribLocation(prog, "a_energy");
+
+    // Pre-allocate GPU buffers ONCE; update with bufferSubData only when dirty
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, curPos, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, homeNorm, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aNorm);
+    gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, energyBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, energy, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aEnergy);
+    gl.vertexAttribPointer(aEnergy, 1, gl.FLOAT, false, 0, 0);
+
+    const uMvp = gl.getUniformLocation(prog, "u_mvp");
+    const uRot = gl.getUniformLocation(prog, "u_rot");
+    const uPixelRatio = gl.getUniformLocation(prog, "u_pixelRatio");
+    const uAccent = gl.getUniformLocation(prog, "u_accent");
+
+    const pointer = {
+      x: 10,
+      y: 10,
+      vx: 0,
+      vy: 0,
+      active: false,
+    };
+
+    let cachedRect = canvas.getBoundingClientRect();
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const updateSize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cachedRect = canvas.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+      const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        gl.viewport(0, 0, w, h);
+      }
+    };
+
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(canvas);
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const nx = ((e.clientX - cachedRect.left) / Math.max(cachedRect.width, 1)) * 2 - 1;
+      const ny = -(((e.clientY - cachedRect.top) / Math.max(cachedRect.height, 1)) * 2 - 1);
+      if (pointer.active) {
+        pointer.vx = Math.max(-0.26, Math.min(0.26, nx - pointer.x));
+        pointer.vy = Math.max(-0.26, Math.min(0.26, ny - pointer.y));
+      }
+      pointer.x = nx;
+      pointer.y = ny;
+      pointer.active = true;
+    };
+
+    const handlePointerLeave = () => {
+      pointer.active = false;
+      pointer.vx = 0;
+      pointer.vy = 0;
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    window.addEventListener("pointerleave", handlePointerLeave);
+
+    let rafId = 0;
+    const start = performance.now();
+    const curAccent = [...accentRef.current];
+    let curOffsetX = offsetXRef.current;
+    let hasActiveWake = false;
+
+    const render = (now: number) => {
+      const t = (now - start) * 0.001;
+
+      // Shape morphing (only runs while transitioning between projects)
+      let posDirty = false;
+      if (morphDirtyRef.current && targetHomeRef.current) {
+        const targetPos = targetHomeRef.current.positions;
+        const targetNorm = targetHomeRef.current.normals;
+        let maxDiff = 0;
+        for (let i = 0; i < homePos.length; i++) {
+          const dp = (targetPos[i] - homePos[i]) * 0.16;
+          homePos[i] += dp;
+          if (!hasActiveWake) curPos[i] = homePos[i];
+          homeNorm[i] += (targetNorm[i] - homeNorm[i]) * 0.16;
+          const adp = dp < 0 ? -dp : dp;
+          if (adp > maxDiff) maxDiff = adp;
+        }
+        posDirty = true;
+        gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, homeNorm);
+        if (maxDiff < 0.0004) {
+          morphDirtyRef.current = false;
+        }
+      }
+
+      for (let c = 0; c < 3; c++) {
+        curAccent[c] += (accentRef.current[c] - curAccent[c]) * 0.1;
+      }
+
+      const aspect = canvas.width / Math.max(canvas.height, 1);
+      const targetOffX = aspect > 1.1 ? offsetXRef.current : 0.0;
+      curOffsetX += (targetOffX - curOffsetX) * 0.09;
+
+      const ry = t * 0.24;
+      const rx = 0.26 + Math.sin(t * 0.36) * 0.08;
+      const cy = Math.cos(ry);
+      const sy = Math.sin(ry);
+      const cx = Math.cos(rx);
+      const sx = Math.sin(rx);
+
+      // Rotation matrix R (column-major for WebGL, rows for JS local<->world)
+      const r00 = cy, r01 = 0, r02 = sy;
+      const r10 = sy * sx, r11 = cx, r12 = -cy * sx;
+      const r20 = -sy * cx, r21 = sx, r22 = cy * cx;
+
+      const camZ = 4.45;
+      const fovScale = 1.75;
+
+      pointer.vx *= 0.72;
+      pointer.vy *= 0.72;
+
+      const mouseSpeed = Math.hypot(pointer.vx, pointer.vy);
+      const hitRadius = 0.34;
+      const hitRadiusSq = hitRadius * hitRadius;
+      const invAspectFov = fovScale / aspect;
+
+      // Transform pointer world velocity into local sculpture frame via R^T
+      const localVx = r00 * pointer.vx + r10 * pointer.vy;
+      const localVy = r01 * pointer.vx + r11 * pointer.vy;
+      const localVz = r02 * pointer.vx + r12 * pointer.vy;
+
+      // Only run the 38k physics loop when cursor is over canvas OR particles are still settling
+      const pointerInBounds =
+        pointer.active &&
+        pointer.x >= -1.05 &&
+        pointer.x <= 1.05 &&
+        pointer.y >= -1.05 &&
+        pointer.y <= 1.05;
+
+      if (pointerInBounds || hasActiveWake) {
+        const baseSpring = 0.055;
+        const baseDamping = 0.53;
+        let stillMoving = false;
+        let energyDirty = false;
+
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          const i3 = i * 3;
+          let px = curPos[i3];
+          let py = curPos[i3 + 1];
+          let pz = curPos[i3 + 2];
+
+          const hx = homePos[i3];
+          const hy = homePos[i3 + 1];
+          const hz = homePos[i3 + 2];
+
+          if (pointerInBounds) {
+            // World-space rotated coordinates for exact cursor NDC intersection
+            const wx = r00 * px + r02 * pz;
+            const wy = r10 * px + r11 * py + r12 * pz;
+            const wz = r20 * px + r21 * py + r22 * pz;
+
+            const invDepth = 1.0 / (camZ - wz);
+            const ndcX = wx * invAspectFov * invDepth + curOffsetX;
+            const ndcY = wy * fovScale * invDepth;
+
+            const dx = ndcX - pointer.x;
+            const dy = ndcY - pointer.y;
+            const d2 = dx * dx + dy * dy;
+
+            if (d2 < hitRadiusSq) {
+              const dist = Math.sqrt(d2);
+              const tNorm = 1.0 - dist / hitRadius;
+              const falloff = tNorm * Math.sqrt(tNorm);
+              const seed = seeds[i];
+
+              const boost = falloff * (2.1 + seed * 1.4);
+              vel[i3] += localVx * boost;
+              vel[i3 + 1] += localVy * boost;
+              vel[i3 + 2] += localVz * boost;
+
+              const swirl = t * 3.0 + seed * 6.283;
+              const push = falloff * 0.014;
+              vel[i3] += Math.cos(swirl) * push;
+              vel[i3 + 1] += (Math.sin(swirl) + 0.35) * push;
+              vel[i3 + 2] += Math.sin(swirl * 1.4) * push;
+
+              hang[i] = Math.min(1.0, hang[i] + falloff * 0.75);
+              energy[i] = Math.min(1.0, energy[i] + falloff * (0.55 + mouseSpeed * 5.0));
+              energyDirty = true;
+            }
+          }
+
+          const dispX = hx - px;
+          const dispY = hy - py;
+          const dispZ = hz - pz;
+          const dispSq = dispX * dispX + dispY * dispY + dispZ * dispZ;
+          const vSq = vel[i3] * vel[i3] + vel[i3 + 1] * vel[i3 + 1] + vel[i3 + 2] * vel[i3 + 2];
+
+          if (dispSq > 1e-7 || vSq > 1e-7 || energy[i] > 0.004) {
+            stillMoving = true;
+            posDirty = true;
+            energyDirty = true;
+
+            hang[i] *= 0.84;
+            const activeSpring = baseSpring * (1.0 - hang[i] * 0.85);
+            const activeDamping = baseDamping + hang[i] * 0.34;
+
+            vel[i3] = (vel[i3] + dispX * activeSpring) * activeDamping;
+            vel[i3 + 1] = (vel[i3 + 1] + dispY * activeSpring) * activeDamping;
+            vel[i3 + 2] = (vel[i3 + 2] + dispZ * activeSpring) * activeDamping;
+
+            px += vel[i3];
+            py += vel[i3 + 1];
+            pz += vel[i3 + 2];
+
+            const radSq = px * px + pz * pz;
+            if (radSq > 5.5225) {
+              const clampScale = 2.35 / Math.sqrt(radSq);
+              px *= clampScale;
+              pz *= clampScale;
+            }
+
+            curPos[i3] = px;
+            curPos[i3 + 1] = py;
+            curPos[i3 + 2] = pz;
+
+            const targetE = Math.min(1.0, Math.sqrt(dispSq) * 1.85);
+            energy[i] = Math.max(targetE, energy[i] * 0.84);
+          } else if (hang[i] !== 0 || energy[i] !== 0) {
+            curPos[i3] = hx;
+            curPos[i3 + 1] = hy;
+            curPos[i3 + 2] = hz;
+            vel[i3] = 0;
+            vel[i3 + 1] = 0;
+            vel[i3 + 2] = 0;
+            hang[i] = 0;
+            energy[i] = 0;
+          }
+        }
+
+        hasActiveWake = stillMoving;
+
+        if (energyDirty) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, energyBuf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, energy);
+        }
+      }
+
+      if (posDirty) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, curPos);
+      }
+
+      const near = 0.1;
+      const far = 20.0;
+      const nf = 1 / (near - far);
+      const mvp = new Float32Array([
+        invAspectFov, 0, 0, 0,
+        0, fovScale, 0, 0,
+        -curOffsetX, 0, (far + near) * nf, -1,
+        curOffsetX * camZ, 0, 2 * far * near * nf - camZ * ((far + near) * nf), camZ,
+      ]);
+
+      // Column-major mat3 matching R
+      const rotMat = new Float32Array([
+        r00, r10, r20,
+        r01, r11, r21,
+        r02, r12, r22,
+      ]);
+
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      gl.uniformMatrix4fv(uMvp, false, mvp);
+      gl.uniformMatrix3fv(uRot, false, rotMat);
+      gl.uniform1f(uPixelRatio, dpr);
+      gl.uniform3f(uAccent, curAccent[0], curAccent[1], curAccent[2]);
+
+      gl.drawArrays(gl.POINTS, 0, PARTICLE_COUNT);
+
+      if (!document.hidden) {
+        rafId = requestAnimationFrame(render);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const onVisChange = () => {
+      if (!document.hidden && !rafId) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+
+    rafId = requestAnimationFrame(render);
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", onVisChange);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerleave", handlePointerLeave);
+      gl.deleteBuffer(posBuf);
+      gl.deleteBuffer(normBuf);
+      gl.deleteBuffer(energyBuf);
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className={`absolute inset-0 h-full w-full block ${className}`}
+    />
+  );
+}
