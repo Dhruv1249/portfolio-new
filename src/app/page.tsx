@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { ProjectItem } from "@/data/portfolio";
+import { ProjectItem, isRealScreenshotUrl } from "@/data/portfolio";
 import { usePortfolio } from "@/context/PortfolioContext";
 import { Preloader } from "@/components/Preloader";
 import { ShaderBackdrop } from "@/components/ShaderBackdrop";
@@ -12,6 +12,35 @@ import { ParticleSculpture } from "@/components/ParticleSculpture";
 import { ProjectMockup } from "@/components/ProjectMockup";
 
 type HoverTarget = ProjectItem | "all-work" | null;
+
+function HoverPreviewCard({ project }: { project: ProjectItem }) {
+  const isReal = isRealScreenshotUrl(project.imageSrc);
+  return (
+    <div className="relative h-full w-full overflow-hidden rounded-2xl border border-white/15 bg-black/80 shadow-2xl backdrop-blur-xl">
+      <img
+        src={project.imageSrc}
+        alt={project.name}
+        className={`h-full w-full object-cover ${
+          isReal ? "object-top opacity-95" : "opacity-80"
+        }`}
+      />
+      {isReal ? (
+        <div className="absolute inset-x-3 bottom-3 flex items-center justify-between rounded-xl border border-white/15 bg-black/75 px-3.5 py-2 backdrop-blur-xl">
+          <span className="font-mono-tech text-[11px] text-white/90">
+            {project.shortTag}
+          </span>
+          <span className="inline-flex items-center gap-1 font-mono-tech text-[10px] text-[#a7a1ff]">
+            Live UI <ArrowRight className="h-3 w-3" />
+          </span>
+        </div>
+      ) : (
+        <div className="absolute inset-x-3 bottom-3">
+          <ProjectMockup type={project.mockupType} compact />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function HomePage() {
   const { projects, featuredProjects, profile } = usePortfolio();
@@ -219,15 +248,8 @@ export default function HomePage() {
                     </div>
 
                     <div className="mt-8 lg:mt-0 lg:absolute lg:bottom-6 lg:right-0 lg:w-[25%] lg:h-[46vh] flex flex-col justify-end">
-                      <div className="relative h-64 lg:h-full w-full overflow-hidden rounded-2xl border border-white/15 bg-black/75 shadow-2xl backdrop-blur-xl">
-                        <img
-                          src={activeProject.imageSrc}
-                          alt={activeProject.name}
-                          className="h-full w-full object-cover opacity-85"
-                        />
-                        <div className="absolute inset-x-3 bottom-3">
-                          <ProjectMockup type={activeProject.mockupType} compact />
-                        </div>
+                      <div className="h-64 lg:h-full w-full">
+                        <HoverPreviewCard project={activeProject} />
                       </div>
                     </div>
                   </div>
@@ -242,15 +264,8 @@ export default function HomePage() {
                       ))}
                     </div>
 
-                    <div className="mt-6 lg:mt-0 lg:absolute lg:top-[11vh] lg:right-0 lg:w-[27%] lg:h-[42vh] overflow-hidden rounded-2xl border border-white/15 bg-black/75 shadow-2xl backdrop-blur-xl">
-                      <img
-                        src={activeProject.imageSrc}
-                        alt={activeProject.name}
-                        className="h-full w-full object-cover opacity-75"
-                      />
-                      <div className="absolute inset-x-3 bottom-3">
-                        <ProjectMockup type={activeProject.mockupType} compact />
-                      </div>
+                    <div className="mt-6 h-60 lg:mt-0 lg:absolute lg:top-[11vh] lg:right-0 lg:w-[27%] lg:h-[42vh]">
+                      <HoverPreviewCard project={activeProject} />
                     </div>
 
                     <h2 className="mt-8 font-editorial text-6xl sm:text-7xl lg:text-[88px] font-light leading-[1.08] tracking-[-0.02em] lg:absolute lg:left-[26%] lg:top-[68%] lg:mt-0">
@@ -270,15 +285,8 @@ export default function HomePage() {
                       {activeProject.summary}
                     </p>
 
-                    <div className="mt-8 lg:mt-0 lg:absolute lg:bottom-8 lg:left-[16%] lg:w-[26%] lg:h-[44vh] overflow-hidden rounded-2xl border border-white/15 bg-black/75 shadow-2xl backdrop-blur-xl">
-                      <img
-                        src={activeProject.imageSrc}
-                        alt={activeProject.name}
-                        className="h-full w-full object-cover opacity-75"
-                      />
-                      <div className="absolute inset-x-3 bottom-3">
-                        <ProjectMockup type={activeProject.mockupType} compact />
-                      </div>
+                    <div className="mt-8 h-64 lg:mt-0 lg:absolute lg:bottom-8 lg:left-[16%] lg:w-[26%] lg:h-[44vh]">
+                      <HoverPreviewCard project={activeProject} />
                     </div>
 
                     <h2 className="mt-8 font-editorial text-6xl sm:text-7xl lg:text-[88px] font-light leading-[1.08] tracking-[-0.02em] lg:absolute lg:left-[56%] lg:top-[48%] lg:mt-0">

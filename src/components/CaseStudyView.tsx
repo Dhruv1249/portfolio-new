@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, Code2, ExternalLink } from "lucide-react";
-import { ProjectItem } from "@/data/portfolio";
+import { ProjectItem, isRealScreenshotUrl } from "@/data/portfolio";
 import { ShaderBackdrop } from "@/components/ShaderBackdrop";
 import { ProjectMockup } from "@/components/ProjectMockup";
 import { MaskedMetric, ScrollFadeText } from "@/components/ScrollReveal";
@@ -16,6 +16,8 @@ export function CaseStudyView({
   project: ProjectItem;
   nextProject: ProjectItem;
 }) {
+  const hasRealScreenshot = isRealScreenshotUrl(project.imageSrc);
+
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
       <main className="mx-auto max-w-[1440px]">
@@ -57,19 +59,43 @@ export function CaseStudyView({
           </div>
         </section>
 
-        {/* Full-Bleed 58vw Hero Media Stage (Artwork + Interactive Mockup) */}
-        <section className="relative mx-6 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-black min-h-[440px] lg:min-h-[580px] flex items-center justify-center p-6 sm:p-12">
+        {/* Full-Bleed Hero Media Stage (Real Screenshot Frame or Artwork + Interactive Mockup) */}
+        <section className="relative mx-6 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-black min-h-[440px] lg:min-h-[580px] flex items-center justify-center p-6 sm:p-10 lg:p-12">
           <ShaderBackdrop
             primaryColor={project.shaderColors.primary}
             secondaryColor={project.shaderColors.secondary}
           />
-          <img
-            src={project.imageSrc}
-            alt={project.name}
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55 mix-blend-lighten"
-          />
-          <div className="relative z-10 w-full max-w-3xl">
-            <ProjectMockup type={project.mockupType} compact />
+          {!hasRealScreenshot && (
+            <img
+              src={project.imageSrc}
+              alt={project.name}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55 mix-blend-lighten"
+            />
+          )}
+          <div
+            className={`relative z-10 w-full ${
+              hasRealScreenshot ? "max-w-4xl" : "max-w-3xl"
+            }`}
+          >
+            {hasRealScreenshot ? (
+              <div className="overflow-hidden rounded-xl border border-white/20 bg-[#09090b]/95 shadow-2xl">
+                <div className="flex items-center gap-1.5 border-b border-white/10 bg-black/70 px-3.5 py-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/25" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/25" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/25" />
+                  <span className="ml-2 truncate font-mono-tech text-[11px] text-white/60">
+                    {project.liveUrl || project.githubUrl || project.name}
+                  </span>
+                </div>
+                <img
+                  src={project.imageSrc}
+                  alt={project.name}
+                  className="w-full max-h-[520px] object-contain bg-black"
+                />
+              </div>
+            ) : (
+              <ProjectMockup type={project.mockupType} compact />
+            )}
             <div className="mt-5 flex flex-wrap items-center justify-between gap-4 text-xs text-white/80">
               <span className="font-mono-tech">{project.mockupCaption}</span>
               <div className="flex items-center gap-2.5">
@@ -200,12 +226,12 @@ export function CaseStudyView({
 
           <Link
             href={`/work/${nextProject.slug}`}
-            className="group relative z-10 mx-auto flex max-w-[440px] flex-col items-center px-6 text-center"
+            className="group relative z-10 mx-auto flex max-w-[480px] flex-col items-center px-6 text-center"
           >
             <p className="mb-5 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
               Next Case Study
             </p>
-            <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-black shadow-2xl">
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-black shadow-2xl">
               <img
                 src={nextProject.imageSrc}
                 alt={nextProject.name}

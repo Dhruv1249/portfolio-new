@@ -180,7 +180,7 @@ export const PROJECTS: ProjectItem[] = [
       primary: [0.345, 0.302, 1.0],
       secondary: [0.05, 0.04, 0.14],
     },
-    imageSrc: "/images/work-kernel.jpg",
+    imageSrc: "/images/work-kernel.png",
     layoutVariant: "layoutType1",
     featured: true,
     githubUrl: "https://github.com/Dhruv1249/kernel-r",
@@ -289,7 +289,7 @@ export const PROJECTS: ProjectItem[] = [
       primary: [0.12, 0.72, 0.48],
       secondary: [0.01, 0.14, 0.09],
     },
-    imageSrc: "/images/work-calyx.jpg",
+    imageSrc: "/images/work-calyx.png",
     layoutVariant: "layoutType3",
     featured: true,
     githubUrl:
@@ -391,7 +391,7 @@ export const PROJECTS: ProjectItem[] = [
       primary: [0.22, 0.56, 0.96],
       secondary: [0.02, 0.08, 0.22],
     },
-    imageSrc: "/images/work-kernel.jpg",
+    imageSrc: "/images/work-escom.png",
     layoutVariant: "layoutType2",
     featured: true,
     githubUrl: "https://github.com/Dhruv1249/propel-assignment",
@@ -492,7 +492,7 @@ export const PROJECTS: ProjectItem[] = [
       primary: [0.345, 0.302, 1.0],
       secondary: [0.06, 0.02, 0.19],
     },
-    imageSrc: "/images/work-overleaf.jpg",
+    imageSrc: "/images/work-marketplace.png",
     layoutVariant: "layoutType1",
     featured: false,
     githubUrl: "https://github.com/Dhruv1249/ai-marketplace-assistant",
@@ -586,7 +586,7 @@ export const PROJECTS: ProjectItem[] = [
       primary: [0.85, 0.54, 0.22],
       secondary: [0.14, 0.08, 0.03],
     },
-    imageSrc: "/images/work-calyx.jpg",
+    imageSrc: "/images/work-varanasi.png",
     layoutVariant: "layoutType3",
     featured: false,
     liveUrl: "https://varanasitoursindia.com/",
@@ -607,3 +607,9 @@ export const PROJECTS: ProjectItem[] = [
 ];
 
 export const FEATURED_PROJECTS = PROJECTS.filter((p) => p.featured);
+
+/** Returns true when imageSrc points to an actual UI screenshot rather than synthetic fallback art. */
+export function isRealScreenshotUrl(src?: string): boolean {
+  if (!src) return false;
+  return !/\bwork-(kernel|prtracker|calyx|overleaf)\.jpg(\?|$)/i.test(src) && !/\.jpg(\?|$)/i.test(src);
+}
