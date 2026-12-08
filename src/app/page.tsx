@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { ProjectItem, isRealScreenshotUrl } from "@/data/portfolio";
+import { ProjectItem, usesRealScreenshot } from "@/data/portfolio";
 import { usePortfolio } from "@/context/PortfolioContext";
 import { Preloader } from "@/components/Preloader";
 import { ShaderBackdrop } from "@/components/ShaderBackdrop";
@@ -14,7 +14,7 @@ import { ProjectMockup } from "@/components/ProjectMockup";
 type HoverTarget = ProjectItem | "all-work" | null;
 
 function HoverPreviewCard({ project }: { project: ProjectItem }) {
-  const isReal = isRealScreenshotUrl(project.imageSrc);
+  const isReal = usesRealScreenshot(project);
   return (
     <div className="relative h-full w-full overflow-hidden rounded-2xl border border-white/15 bg-black/80 shadow-2xl backdrop-blur-xl">
       <img

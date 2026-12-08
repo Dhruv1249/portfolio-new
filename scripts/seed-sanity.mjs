@@ -67,8 +67,13 @@ const { PROFILE, HIGHLIGHTS, PROJECTS } = portfolioMod;
 async function main() {
   console.log(`Seeding Sanity project=${projectId} dataset=${dataset}...`);
 
-  // 1. Upload unique local cover images once
-  const uniqueImages = [...new Set(PROJECTS.map((p) => p.imageSrc))];
+  // 1. Upload unique local cover & gallery images once
+  const uniqueImages = [
+    ...new Set([
+      ...PROJECTS.map((p) => p.imageSrc),
+      ...PROJECTS.flatMap((p) => (p.gallery || []).map((g) => g.src)),
+    ]),
+  ];
   const imageAssetMap = {};
   for (const imgPath of uniqueImages) {
     console.log(`Uploading asset ${imgPath}...`);
@@ -148,6 +153,14 @@ async function main() {
       liveUrl: p.liveUrl,
       mockupType: p.mockupType,
       mockupCaption: p.mockupCaption,
+      showMockupHero: Boolean(p.showMockupHero),
+      gallery: (p.gallery || [])
+        .filter((g) => imageAssetMap[g.src])
+        .map((g, idx) => ({
+          _key: `gallery-${idx}`,
+          image: imageAssetMap[g.src],
+          caption: g.caption,
+        })),
       metrics: p.metrics.map((m, idx) => ({
         _key: `metric-${idx}`,
         ...m,

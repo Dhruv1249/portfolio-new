@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, Code2, ExternalLink } from "lucide-react";
-import { ProjectItem, isRealScreenshotUrl } from "@/data/portfolio";
+import { ProjectItem, usesRealScreenshot } from "@/data/portfolio";
 import { ShaderBackdrop } from "@/components/ShaderBackdrop";
 import { ProjectMockup } from "@/components/ProjectMockup";
 import { MaskedMetric, ScrollFadeText } from "@/components/ScrollReveal";
@@ -16,7 +16,7 @@ export function CaseStudyView({
   project: ProjectItem;
   nextProject: ProjectItem;
 }) {
-  const hasRealScreenshot = isRealScreenshotUrl(project.imageSrc);
+  const hasRealScreenshot = usesRealScreenshot(project);
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
@@ -137,6 +137,62 @@ export function CaseStudyView({
             </p>
           </ScrollFadeText>
         </section>
+
+        {/* Product Screens & Additional Interface Views */}
+        {project.gallery && project.gallery.length > 0 && (
+          <section className="px-6 pb-24">
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="mb-2 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
+                  Product Surfaces
+                </p>
+                <h2 className="text-2xl sm:text-4xl font-normal leading-[1.15] tracking-[-0.02em]">
+                  Key views &amp; workflows
+                </h2>
+              </div>
+              <span className="font-mono-tech text-xs text-[var(--text-subtle)]">
+                {project.gallery.length} captured view{project.gallery.length > 1 ? "s" : ""}
+              </span>
+            </div>
+
+            <div
+              className={`grid gap-6 ${
+                project.gallery.length === 1
+                  ? "grid-cols-1 max-w-4xl"
+                  : project.gallery.length === 2
+                    ? "grid-cols-1 md:grid-cols-2"
+                    : "grid-cols-1 md:grid-cols-3"
+              }`}
+            >
+              {project.gallery.map((item, idx) => (
+                <ScrollFadeText
+                  key={item.src}
+                  className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] shadow-lg"
+                >
+                  <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-black/5 px-4 py-2.5 dark:bg-white/[0.03]">
+                    <span className="font-mono-tech text-[10px] uppercase tracking-widest text-[var(--text-subtle)]">
+                      View 0{idx + 1}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--border-subtle)]" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--border-subtle)]" />
+                    </div>
+                  </div>
+                  <div className="aspect-[16/10] w-full bg-[#09090b] p-2">
+                    <img
+                      src={item.src}
+                      alt={item.caption}
+                      className="h-full w-full rounded-lg object-contain"
+                    />
+                  </div>
+                  <p className="border-t border-[var(--border-subtle)] px-4 py-3 text-xs leading-relaxed text-[var(--text-subtle)]">
+                    {item.caption}
+                  </p>
+                </ScrollFadeText>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Narrative Architecture Sections */}
         <section className="px-6 pb-24">

@@ -35,6 +35,8 @@ const PROJECTS_QUERY = `*[_type == "project"] | order(sortOrder asc, _createdAt 
   liveUrl,
   mockupType,
   mockupCaption,
+  showMockupHero,
+  gallery,
   metrics,
   sections
 }`;
@@ -121,6 +123,15 @@ export async function getProjects(): Promise<ProjectItem[]> {
           mockupType:
             (d.mockupType as ProjectItem["mockupType"]) || "kernel",
           mockupCaption: String(d.mockupCaption || ""),
+          showMockupHero: Boolean(d.showMockupHero),
+          gallery: Array.isArray(d.gallery)
+            ? d.gallery
+                .map((g: Record<string, unknown>) => ({
+                  src: urlForImage(g?.image) || "",
+                  caption: String(g?.caption ?? ""),
+                }))
+                .filter((g) => g.src.length > 0)
+            : [],
           metrics: Array.isArray(d.metrics)
             ? d.metrics.map((m: Record<string, unknown>) => ({
                 value: String(m?.value ?? ""),

@@ -151,6 +151,37 @@ export const projectType = defineType({
       type: "string",
     }),
     defineField({
+      name: "showMockupHero",
+      title: "Overlay Interactive Mockup on Hero",
+      type: "boolean",
+      initialValue: false,
+      description:
+        "Enable for abstract/infra projects without a live UI screenshot (e.g. Kubernetes operators).",
+    }),
+    defineField({
+      name: "gallery",
+      title: "Additional Screenshots Gallery",
+      type: "array",
+      of: [
+        {
+          type: "object",
+          fields: [
+            defineField({
+              name: "image",
+              title: "Screenshot",
+              type: "image",
+              options: { hotspot: true },
+            }),
+            defineField({
+              name: "caption",
+              title: "Caption",
+              type: "string",
+            }),
+          ],
+        },
+      ],
+    }),
+    defineField({
       name: "metrics",
       title: "Measured Impact Metrics",
       type: "array",

@@ -187,6 +187,32 @@ export function ProjectMockup({
         </div>
       );
 
+    case "k8s":
+      return (
+        <div className={frameClass}>
+          <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2.5">
+            <span className="font-mono-tech text-[11px] text-white/60">
+              controller-runtime · Distroless (&lt;32 MiB)
+            </span>
+            <span className="rounded-full bg-[#584dff]/25 px-2.5 py-0.5 font-mono-tech text-[10px] text-[#a7a1ff]">
+              0 CRDS REQUIRED
+            </span>
+          </div>
+          <div className="space-y-2 font-mono-tech text-xs">
+            <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white/85">
+              <span className="text-[#a7a1ff]">lifecycle.io/ttl:</span> &quot;24h&quot; · grace-period 300s
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+              <span className="text-white/75">Unstructured Watchers (ConfigMap, Secret, PVC, Svc)</span>
+              <span className="text-emerald-400">RECONCILED</span>
+            </div>
+            <p className="text-[11px] text-white/55">
+              Prometheus: controller_evictions_total · Dynamic RequeueAfter
+            </p>
+          </div>
+        </div>
+      );
+
     default:
       return (
         <div className={frameClass}>

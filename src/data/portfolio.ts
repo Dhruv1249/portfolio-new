@@ -16,6 +16,11 @@ export interface ProjectSection {
   body: string;
 }
 
+export interface ProjectGalleryItem {
+  src: string;
+  caption: string;
+}
+
 export interface ProjectItem {
   slug: string;
   name: string;
@@ -32,6 +37,8 @@ export interface ProjectItem {
     secondary: [number, number, number];
   };
   imageSrc: string;
+  showMockupHero?: boolean;
+  gallery?: ProjectGalleryItem[];
   layoutVariant: LayoutVariant;
   featured: boolean;
   githubUrl?: string;
@@ -234,7 +241,21 @@ export const PROJECTS: ProjectItem[] = [
       primary: [0.55, 0.35, 1.0],
       secondary: [0.1, 0.02, 0.25],
     },
-    imageSrc: "/images/work-prtracker.jpg",
+    imageSrc: "/images/work-prtracker.png",
+    gallery: [
+      {
+        src: "/images/work-prtracker-prs.png",
+        caption: "Pull Requests Queue · Branch Tracking & Status Filters",
+      },
+      {
+        src: "/images/work-prtracker-detail.png",
+        caption: "PR Inspection · Commits, File Diffs, AI Analysis & Actions",
+      },
+      {
+        src: "/images/work-prtracker-landing.png",
+        caption: "PRTracker Landing Workspace & Public Demo Entry",
+      },
+    ],
     layoutVariant: "layoutType2",
     featured: true,
     githubUrl: "https://github.com/Dhruv1249/Pr-Tracker",
@@ -341,7 +362,13 @@ export const PROJECTS: ProjectItem[] = [
       primary: [0.42, 0.36, 1.0],
       secondary: [0.09, 0.04, 0.28],
     },
-    imageSrc: "/images/work-overleaf.jpg",
+    imageSrc: "/images/work-overleaf-ide.jpg",
+    gallery: [
+      {
+        src: "/images/work-overleaf-projects.png",
+        caption: "GitHub-Backed LaTeX Workspaces & Live Engine Selector",
+      },
+    ],
     layoutVariant: "layoutType1",
     featured: true,
     githubUrl: "https://github.com/Dhruv1249/open-overleaf",
@@ -442,7 +469,21 @@ export const PROJECTS: ProjectItem[] = [
       primary: [0.5, 0.28, 0.95],
       secondary: [0.08, 0.03, 0.16],
     },
-    imageSrc: "/images/work-prtracker.jpg",
+    imageSrc: "/images/work-jobcruiser.jpg",
+    gallery: [
+      {
+        src: "/images/work-jobcruiser-mobile.jpg",
+        caption: "Cross-Platform Flutter Mobile Client · Matched Jobs Inbox",
+      },
+      {
+        src: "/images/work-jobcruiser-vault.png",
+        caption: "Quick Fill Application Vault · Categorized Credentials",
+      },
+      {
+        src: "/images/work-jobcruiser-prefs.png",
+        caption: "Matching Preferences & Compensation Targets",
+      },
+    ],
     layoutVariant: "layoutType3",
     featured: true,
     githubUrl: "https://github.com/Dhruv1249/Job-cruiser",
@@ -540,7 +581,8 @@ export const PROJECTS: ProjectItem[] = [
       primary: [0.32, 0.42, 1.0],
       secondary: [0.04, 0.06, 0.18],
     },
-    imageSrc: "/images/work-kernel.jpg",
+    imageSrc: "/images/work-k8s.jpg",
+    showMockupHero: true,
     layoutVariant: "layoutType2",
     featured: false,
     githubUrl: "https://github.com/Dhruv1249/k8s-lifecycle-management",
@@ -608,8 +650,7 @@ export const PROJECTS: ProjectItem[] = [
 
 export const FEATURED_PROJECTS = PROJECTS.filter((p) => p.featured);
 
-/** Returns true when imageSrc points to an actual UI screenshot rather than synthetic fallback art. */
-export function isRealScreenshotUrl(src?: string): boolean {
-  if (!src) return false;
-  return !/\bwork-(kernel|prtracker|calyx|overleaf)\.jpg(\?|$)/i.test(src) && !/\.jpg(\?|$)/i.test(src);
+/** Returns true when the project hero/card should showcase its real UI screenshot cleanly. */
+export function usesRealScreenshot(project: ProjectItem): boolean {
+  return !project.showMockupHero;
 }
