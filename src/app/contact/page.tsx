@@ -2,10 +2,11 @@
 
 import React, { useState } from "react";
 import { ArrowUpRight, Check, Copy } from "lucide-react";
-import { PROFILE } from "@/data/portfolio";
+import { usePortfolio } from "@/context/PortfolioContext";
 import { Footer } from "@/components/Footer";
 
 export default function ContactPage() {
+  const { profile } = usePortfolio();
   const [copied, setCopied] = useState(false);
   const [sent, setSent] = useState(false);
   const [name, setName] = useState("");
@@ -14,7 +15,7 @@ export default function ContactPage() {
 
   const copyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(PROFILE.email);
+      await navigator.clipboard.writeText(profile.email);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -28,7 +29,7 @@ export default function ContactPage() {
     const body = encodeURIComponent(
       `Name: ${name}\nEmail: ${email}\n\n${message}`
     );
-    window.location.href = `mailto:${PROFILE.email}?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`;
     setSent(true);
   };
 
@@ -51,10 +52,10 @@ export default function ContactPage() {
             <div className="mt-10 space-y-4 border-t border-[var(--border-subtle)] pt-8">
               <div className="flex flex-wrap items-center gap-3">
                 <a
-                  href={`mailto:${PROFILE.email}`}
+                  href={`mailto:${profile.email}`}
                   className="font-editorial text-2xl sm:text-3xl hover:text-[#584dff] transition-colors"
                 >
-                  {PROFILE.email}
+                  {profile.email}
                 </a>
                 <button
                   type="button"
@@ -77,7 +78,7 @@ export default function ContactPage() {
 
               <div className="flex flex-wrap gap-4 pt-2 text-sm text-[var(--text-regular)]">
                 <a
-                  href={PROFILE.github}
+                  href={profile.github}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 hover:text-[var(--fg)]"
@@ -86,7 +87,7 @@ export default function ContactPage() {
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
                 <a
-                  href={PROFILE.linkedin}
+                  href={profile.linkedin}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 hover:text-[var(--fg)]"

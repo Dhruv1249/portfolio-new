@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, X } from "lucide-react";
 import { usePortfolio } from "@/context/PortfolioContext";
-import { FEATURED_PROJECTS, HIGHLIGHTS, PROFILE } from "@/data/portfolio";
 import { Navbar } from "./Navbar";
 
 const PRIMARY_NAV = [
@@ -18,11 +17,22 @@ const PRIMARY_NAV = [
 ];
 
 export function PortalShell({ children }: { children: React.ReactNode }) {
-  const { menuOpen, setMenuOpen } = usePortfolio();
+  const {
+    menuOpen,
+    setMenuOpen,
+    scrollToTop,
+    featuredProjects,
+    highlights,
+    profile,
+  } = usePortfolio();
   const pathname = usePathname();
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
 
-  const visibleHighlights = HIGHLIGHTS.filter(
+  if (pathname?.startsWith("/studio")) {
+    return <>{children}</>;
+  }
+
+  const visibleHighlights = highlights.filter(
     (h) => !dismissedIds.includes(h.id)
   );
 
@@ -56,7 +66,13 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                         <Link
                           key={item.href}
                           href={item.href}
-                          onClick={() => setMenuOpen(false)}
+                          onClick={(e) => {
+                            setMenuOpen(false);
+                            if (pathname === item.href) {
+                              e.preventDefault();
+                              scrollToTop();
+                            }
+                          }}
                           className={`group flex items-baseline gap-3 font-editorial text-4xl sm:text-5xl md:text-6xl leading-[1.06] transition-colors ${
                             active
                               ? "text-[#584dff]"
@@ -76,7 +92,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     Featured Case Studies
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {FEATURED_PROJECTS.map((project) => (
+                    {featuredProjects.map((project) => (
                       <Link
                         key={project.slug}
                         href={`/work/${project.slug}`}
@@ -91,7 +107,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
                 <div className="mt-8 flex flex-wrap items-center gap-5 border-t border-neutral-300 pt-5 text-xs text-neutral-600">
                   <a
-                    href={PROFILE.github}
+                    href={profile.github}
                     target="_blank"
                     rel="noreferrer"
                     className="hover:text-black"
@@ -99,7 +115,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     GitHub
                   </a>
                   <a
-                    href={PROFILE.linkedin}
+                    href={profile.linkedin}
                     target="_blank"
                     rel="noreferrer"
                     className="hover:text-black"
@@ -107,10 +123,10 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     LinkedIn
                   </a>
                   <a
-                    href={`mailto:${PROFILE.email}`}
+                    href={`mailto:${profile.email}`}
                     className="hover:text-black"
                   >
-                    {PROFILE.email}
+                    {profile.email}
                   </a>
                 </div>
               </div>

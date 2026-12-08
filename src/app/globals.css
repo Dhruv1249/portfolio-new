@@ -62,6 +62,12 @@ body {
   letter-spacing: -0.025em;
 }
 
+.font-metric {
+  font-family: var(--font-metric-serif), Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.02em;
+}
+
 .font-mono-tech {
   font-family: var(--font-tech-mono), ui-monospace, monospace;
 }

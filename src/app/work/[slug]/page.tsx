@@ -1,10 +1,11 @@
 import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { PROJECTS } from "@/data/portfolio";
+import { getProjects } from "@/sanity/lib/queries";
 import { CaseStudyView } from "@/components/CaseStudyView";
 
-export function generateStaticParams() {
-  return PROJECTS.map((p) => ({ slug: p.slug }));
+export async function generateStaticParams() {
+  const projects = await getProjects();
+  return projects.map((p) => ({ slug: p.slug }));
 }
 
 async function CaseStudyContent({
@@ -13,11 +14,12 @@ async function CaseStudyContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const index = PROJECTS.findIndex((p) => p.slug === slug);
+  const projects = await getProjects();
+  const index = projects.findIndex((p) => p.slug === slug);
   if (index === -1) notFound();
 
-  const project = PROJECTS[index];
-  const nextProject = PROJECTS[(index + 1) % PROJECTS.length];
+  const project = projects[index];
+  const nextProject = projects[(index + 1) % projects.length];
 
   return <CaseStudyView project={project} nextProject={nextProject} />;
 }

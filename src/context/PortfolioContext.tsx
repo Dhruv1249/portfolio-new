@@ -10,6 +10,15 @@ import React, {
 } from "react";
 import { usePathname } from "next/navigation";
 import Lenis from "lenis";
+import {
+  FEATURED_PROJECTS as FALLBACK_FEATURED,
+  HIGHLIGHTS as FALLBACK_HIGHLIGHTS,
+  PROFILE as FALLBACK_PROFILE,
+  PROJECTS as FALLBACK_PROJECTS,
+  HighlightNotification,
+  ProjectItem,
+} from "@/data/portfolio";
+import type { ProfileData } from "@/sanity/lib/queries";
 
 type Theme = "dark" | "light";
 
@@ -19,6 +28,11 @@ interface PortfolioContextValue {
   menuOpen: boolean;
   setMenuOpen: (open: boolean) => void;
   toggleMenu: () => void;
+  scrollToTop: () => void;
+  projects: ProjectItem[];
+  featuredProjects: ProjectItem[];
+  highlights: HighlightNotification[];
+  profile: ProfileData;
 }
 
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
@@ -44,9 +58,29 @@ function getServerThemeSnapshot(): Theme {
   return "dark";
 }
 
-export function PortfolioProvider({ children }: { children: React.ReactNode }) {
+export function PortfolioProvider({
+  children,
+  initialProjects,
+  initialHighlights,
+  initialProfile,
+}: {
+  children: React.ReactNode;
+  initialProjects?: ProjectItem[];
+  initialHighlights?: HighlightNotification[];
+  initialProfile?: ProfileData;
+}) {
   const pathname = usePathname();
   const lenisRef = useRef<Lenis | null>(null);
+  const isStudio = pathname?.startsWith("/studio");
+
+  const projects = initialProjects?.length ? initialProjects : FALLBACK_PROJECTS;
+  const featuredProjects = initialProjects?.length
+    ? initialProjects.filter((p) => p.featured)
+    : FALLBACK_FEATURED;
+  const highlights = initialHighlights?.length
+    ? initialHighlights
+    : FALLBACK_HIGHLIGHTS;
+  const profile = initialProfile || FALLBACK_PROFILE;
 
   const theme = useSyncExternalStore(
     subscribeTheme,
@@ -55,7 +89,6 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   );
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Sync theme attribute to <html>
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
@@ -69,8 +102,18 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
   const toggleMenu = () => setMenuOpen((prev) => !prev);
 
-  // Lenis inertial smooth scrolling tuned for crisp native responsiveness on Gecko/Chromium
+  const scrollToTop = () => {
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0, { duration: 1.0 });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  // Lenis inertial smooth scrolling (disabled inside /studio so Sanity Studio panels scroll natively)
   useEffect(() => {
+    if (isStudio) return;
+
     const lenis = new Lenis({
       lerp: 0.14,
       smoothWheel: true,
@@ -90,15 +133,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, []);
+  }, [isStudio]);
 
-  // Always scroll cleanly to top on route navigation (including Next Case Study)
   useEffect(() => {
+    if (isStudio) return;
     lenisRef.current?.scrollTo(0, { immediate: true, force: true });
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [pathname]);
+  }, [pathname, isStudio]);
 
-  // Close menu on Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && menuOpen) {
@@ -111,7 +153,18 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <PortfolioContext.Provider
-      value={{ theme, toggleTheme, menuOpen, setMenuOpen, toggleMenu }}
+      value={{
+        theme,
+        toggleTheme,
+        menuOpen,
+        setMenuOpen,
+        toggleMenu,
+        scrollToTop,
+        projects,
+        featuredProjects,
+        highlights,
+        profile,
+      }}
     >
       {children}
     </PortfolioContext.Provider>

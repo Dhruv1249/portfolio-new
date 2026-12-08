@@ -50,7 +50,7 @@ export function MaskedMetric({
       }`}
     >
       <motion.div style={{ y, opacity }}>
-        <p className="font-editorial text-6xl sm:text-7xl md:text-8xl lg:text-[116px] font-light leading-[0.9] text-[var(--fg)]">
+        <p className="font-metric text-6xl sm:text-7xl md:text-8xl lg:text-[116px] font-normal leading-[0.9] text-[var(--fg)]">
           {value}
         </p>
       </motion.div>

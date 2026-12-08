@@ -4,7 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { FEATURED_PROJECTS, PROFILE, PROJECTS, ProjectItem } from "@/data/portfolio";
+import { ProjectItem } from "@/data/portfolio";
+import { usePortfolio } from "@/context/PortfolioContext";
 import { Preloader } from "@/components/Preloader";
 import { ShaderBackdrop } from "@/components/ShaderBackdrop";
 import { ParticleSculpture } from "@/components/ParticleSculpture";
@@ -13,6 +14,7 @@ import { ProjectMockup } from "@/components/ProjectMockup";
 type HoverTarget = ProjectItem | "all-work" | null;
 
 export default function HomePage() {
+  const { projects, featuredProjects, profile } = usePortfolio();
   const [bootReady, setBootReady] = useState(false);
   const [activeTarget, setActiveTarget] = useState<HoverTarget>(null);
 
@@ -86,7 +88,7 @@ export default function HomePage() {
             transition={{ duration: 0.6, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
             className="pointer-events-auto relative z-30 mb-10 flex flex-row flex-wrap gap-1.5 lg:fixed lg:left-6 lg:top-1/2 lg:mb-0 lg:-translate-y-1/2 lg:flex-col lg:items-start lg:gap-1.5"
           >
-            {FEATURED_PROJECTS.map((project) => {
+            {featuredProjects.map((project) => {
               const isSelected = activeProject?.slug === project.slug;
               return (
                 <Link
@@ -133,13 +135,13 @@ export default function HomePage() {
                 className="relative h-full w-full lg:grid lg:grid-cols-12 lg:gap-6"
               >
                 <p className="max-w-[260px] text-[16px] leading-[1.4] tracking-[-0.01em] text-[#cac5ca] lg:absolute lg:top-[25vh] lg:left-[58.333%]">
-                  {PROFILE.heroSubline}
+                  {profile.heroSubline}
                 </p>
 
                 <div className="mt-16 lg:mt-0 lg:col-start-5 lg:col-span-8 lg:self-end lg:pb-[16vh]">
                   <h1 className="font-editorial text-6xl sm:text-7xl lg:text-[88px] font-light leading-[1.0] tracking-[-0.02em] text-white">
-                    <span className="block">{PROFILE.heroLine1}</span>
-                    <span className="block lg:ml-[200px]">{PROFILE.heroLine2}</span>
+                    <span className="block">{profile.heroLine1}</span>
+                    <span className="block lg:ml-[200px]">{profile.heroLine2}</span>
                   </h1>
                 </div>
 
@@ -170,7 +172,7 @@ export default function HomePage() {
 
                 <div className="pointer-events-auto mt-8 lg:mt-0 lg:col-start-8 lg:col-span-5">
                   <div className="grid grid-cols-3 gap-2 rounded-2xl border border-white/15 bg-black/55 p-4 backdrop-blur-2xl">
-                    {PROJECTS.map((p) => (
+                    {projects.map((p) => (
                       <Link
                         key={p.slug}
                         href={`/work/${p.slug}`}

@@ -3,24 +3,25 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { PROFILE } from "@/data/portfolio";
+import { usePortfolio } from "@/context/PortfolioContext";
 import { ScrollFadeText } from "@/components/ScrollReveal";
 import { Footer } from "@/components/Footer";
 
 export default function AboutPage() {
+  const { profile } = usePortfolio();
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
       <main className="mx-auto max-w-[1520px] px-5 pt-32 pb-24 md:px-10 md:pt-40">
         {/* Hero */}
         <div className="max-w-4xl">
           <p className="mb-4 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
-            About · {PROFILE.location}
+            About · {profile.location}
           </p>
           <h1 className="font-editorial text-5xl sm:text-7xl md:text-8xl font-light leading-[0.95]">
             Engineer across kernels, clusters, and human interfaces
           </h1>
           <p className="mt-8 text-xl md:text-2xl leading-relaxed text-[var(--text-regular)]">
-            I&apos;m {PROFILE.name}, a Computer Science undergraduate at {PROFILE.education.institution} ({PROFILE.education.period}, CGPA {PROFILE.education.cgpa}). I enjoy going all the way down the stack—from x86_64 assembly and Rust memory allocators to Kubernetes operators, multi-model AI pipelines, and thoughtful web products.
+            I&apos;m {profile.name}, a Computer Science undergraduate at {profile.education.institution} ({profile.education.period}, CGPA {profile.education.cgpa}). I enjoy going all the way down the stack—from x86_64 assembly and Rust memory allocators to Kubernetes operators, multi-model AI pipelines, and thoughtful web products.
           </p>
         </div>
 
@@ -29,7 +30,7 @@ export default function AboutPage() {
           <p className="mb-8 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
             Experience
           </p>
-          {PROFILE.experience.map((exp) => (
+          {profile.experience.map((exp) => (
             <div
               key={exp.role}
               className="grid grid-cols-1 gap-6 md:grid-cols-12"
@@ -76,7 +77,7 @@ export default function AboutPage() {
             Honors &amp; Certifications
           </p>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            {PROFILE.honors.map((honor) => (
+            {profile.honors.map((honor) => (
               <div
                 key={honor.title}
                 className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-6"
@@ -101,7 +102,7 @@ export default function AboutPage() {
             Open Source Contributions
           </p>
           <div className="divide-y divide-[var(--border-subtle)]">
-            {PROFILE.openSource.map((oss) => (
+            {profile.openSource.map((oss) => (
               <div
                 key={oss.repo}
                 className="grid grid-cols-1 gap-4 py-6 md:grid-cols-12 md:items-baseline"

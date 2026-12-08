@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Mail, Moon, Sun } from "lucide-react";
 import { usePortfolio } from "@/context/PortfolioContext";
-import { PROFILE } from "@/data/portfolio";
 
 const STUDIO_ZONES = [
   { code: "KNG", tz: "Asia/Kolkata" },
@@ -15,8 +14,15 @@ const STUDIO_ZONES = [
 ];
 
 export function Navbar() {
-  const { theme, toggleTheme, menuOpen, toggleMenu, setMenuOpen } =
-    usePortfolio();
+  const {
+    theme,
+    toggleTheme,
+    menuOpen,
+    toggleMenu,
+    setMenuOpen,
+    scrollToTop,
+    profile,
+  } = usePortfolio();
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [zoneIndex, setZoneIndex] = useState(0);
@@ -99,10 +105,16 @@ export function Navbar() {
         {/* Center: Editorial wordmark absolutely centered */}
         <Link
           href="/"
-          onClick={() => setMenuOpen(false)}
+          onClick={(e) => {
+            setMenuOpen(false);
+            if (pathname === "/") {
+              e.preventDefault();
+              scrollToTop();
+            }
+          }}
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-editorial text-[26px] font-light tracking-[-0.02em] transition-opacity hover:opacity-75"
         >
-          {PROFILE.brand}
+          {profile.brand}
         </Link>
 
         {/* Right: Studio Clock (12px) + Theme Toggle + Mail */}

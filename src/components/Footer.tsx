@@ -2,8 +2,9 @@
 
 import React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
-import { PROFILE } from "@/data/portfolio";
+import { usePortfolio } from "@/context/PortfolioContext";
 import { ShaderBackdrop } from "./ShaderBackdrop";
 
 const CTA_ROWS = [
@@ -22,6 +23,19 @@ const CTA_ROWS = [
 ];
 
 export function Footer() {
+  const pathname = usePathname();
+  const { scrollToTop, profile } = usePortfolio();
+
+  const handleSameRouteClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    href: string
+  ) => {
+    if (pathname === href) {
+      e.preventDefault();
+      scrollToTop();
+    }
+  };
+
   return (
     <footer className="relative overflow-hidden bg-black text-white">
       <ShaderBackdrop
@@ -43,6 +57,7 @@ export function Footer() {
               <Link
                 key={row.href}
                 href={row.href}
+                onClick={(e) => handleSameRouteClick(e, row.href)}
                 className={`group flex items-center justify-between px-1 py-6 text-[16px] leading-[2] tracking-[-0.01em] transition-colors border-b border-white/30 hover:border-white ${
                   idx === 0 ? "border-t" : ""
                 }`}
@@ -65,7 +80,7 @@ export function Footer() {
             <ul className="space-y-2">
               <li>
                 <a
-                  href={PROFILE.github}
+                  href={profile.github}
                   target="_blank"
                   rel="noreferrer"
                   className="hover:text-white transition-colors"
@@ -75,7 +90,7 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href={PROFILE.linkedin}
+                  href={profile.linkedin}
                   target="_blank"
                   rel="noreferrer"
                   className="hover:text-white transition-colors"
@@ -92,13 +107,18 @@ export function Footer() {
             </p>
             <ul className="space-y-2">
               <li>
-                <Link href="/work" className="hover:text-white transition-colors">
+                <Link
+                  href="/work"
+                  onClick={(e) => handleSameRouteClick(e, "/work")}
+                  className="hover:text-white transition-colors"
+                >
                   Work
                 </Link>
               </li>
               <li>
                 <Link
                   href="/capabilities"
+                  onClick={(e) => handleSameRouteClick(e, "/capabilities")}
                   className="hover:text-white transition-colors"
                 >
                   Capabilities
@@ -107,6 +127,7 @@ export function Footer() {
               <li>
                 <Link
                   href="/about"
+                  onClick={(e) => handleSameRouteClick(e, "/about")}
                   className="hover:text-white transition-colors"
                 >
                   About
@@ -122,13 +143,13 @@ export function Footer() {
             <ul className="space-y-2">
               <li>
                 <a
-                  href={`mailto:${PROFILE.email}`}
+                  href={`mailto:${profile.email}`}
                   className="hover:text-white transition-colors"
                 >
-                  {PROFILE.email}
+                  {profile.email}
                 </a>
               </li>
-              <li className="text-white/45">© 2026 {PROFILE.name}</li>
+              <li className="text-white/45">© 2026 {profile.name}</li>
             </ul>
           </div>
         </div>

@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { PROJECTS, ProjectCategory } from "@/data/portfolio";
+import { ProjectCategory } from "@/data/portfolio";
+import { usePortfolio } from "@/context/PortfolioContext";
 import { Footer } from "@/components/Footer";
 
 const CATEGORIES: ("All" | ProjectCategory)[] = [
@@ -14,14 +15,15 @@ const CATEGORIES: ("All" | ProjectCategory)[] = [
 ];
 
 export default function WorkPage() {
+  const { projects } = usePortfolio();
   const [selectedCategory, setSelectedCategory] = useState<
     "All" | ProjectCategory
   >("All");
 
   const filtered =
     selectedCategory === "All"
-      ? PROJECTS
-      : PROJECTS.filter((p) => p.category === selectedCategory);
+      ? projects
+      : projects.filter((p) => p.category === selectedCategory);
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
@@ -57,23 +59,23 @@ export default function WorkPage() {
           })}
         </div>
 
-        {/* Metalab 10rem + 12-Col Editorial Table with Hover Image Expansion */}
+        {/* Metalab 100px + 12-Col Editorial Table (exact 13-track math + vertical centering) */}
         <div className="divide-y divide-[var(--border-subtle)] pb-24">
           {filtered.map((project, index) => (
             <Link
               key={project.slug}
               href={`/work/${project.slug}`}
-              className="group grid grid-cols-1 gap-6 px-6 pt-10 pb-14 md:pb-20 min-h-[180px] md:grid-cols-[100px_repeat(12,minmax(0,1fr))] md:items-start transition-colors hover:bg-[var(--bg-subtle)]/40"
+              className="group grid grid-cols-1 gap-6 px-6 py-10 min-h-[168px] md:grid-cols-[100px_repeat(12,minmax(0,1fr))] md:items-center transition-colors hover:bg-[var(--bg-subtle)]/40"
             >
-              {/* Col 1: Monogram / Index */}
-              <div className="flex items-center gap-3 md:block">
+              {/* Track 1: Index */}
+              <div className="flex items-center gap-3 md:col-start-1 md:col-span-1">
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] font-editorial text-2xl font-light group-hover:border-[#584dff] group-hover:text-[#584dff] transition-colors">
                   0{index + 1}
                 </div>
               </div>
 
-              {/* Cols 2-6: Title + Concise Description */}
-              <div className="md:col-span-5 md:col-start-3 space-y-2">
+              {/* Tracks 2-5: Title + Concise Description */}
+              <div className="md:col-start-2 md:col-span-4 space-y-2">
                 <h2 className="font-editorial text-3xl md:text-4xl font-light tracking-[-0.02em] transition-colors group-hover:text-[#584dff]">
                   {project.name}
                 </h2>
@@ -82,19 +84,19 @@ export default function WorkPage() {
                 </p>
               </div>
 
-              {/* Cols 7-9: Expandable Artwork Preview on Row Hover (Metalab 0 -> 160px height) */}
-              <div className="hidden md:flex md:col-span-3 justify-center overflow-hidden">
-                <div className="h-0 w-[240px] overflow-hidden rounded-lg border border-transparent transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:h-[156px] group-hover:border-[var(--border-subtle)]">
+              {/* Tracks 6-8: Expandable Artwork Preview on Row Hover */}
+              <div className="hidden md:flex md:col-start-6 md:col-span-3 justify-center overflow-hidden">
+                <div className="h-0 w-[240px] overflow-hidden rounded-lg border border-transparent transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:h-[148px] group-hover:border-[var(--border-subtle)]">
                   <img
                     src={project.imageSrc}
                     alt={project.name}
-                    className="h-[156px] w-[240px] object-cover"
+                    className="h-[148px] w-[240px] object-cover"
                   />
                 </div>
               </div>
 
-              {/* Cols 10-11: Disciplines */}
-              <div className="md:col-span-2">
+              {/* Tracks 9-11: Disciplines */}
+              <div className="md:col-start-9 md:col-span-3">
                 <ul className="space-y-1.5 text-[14px] leading-snug text-[var(--text-subtle)]">
                   {project.disciplines.map((d) => (
                     <li key={d}>{d}</li>
@@ -102,8 +104,8 @@ export default function WorkPage() {
                 </ul>
               </div>
 
-              {/* Cols 12-13: View Case Study with Animated Underline */}
-              <div className="md:col-span-2 md:flex md:justify-end">
+              {/* Tracks 12-13: View Case Study centered vertically on far right */}
+              <div className="md:col-start-12 md:col-span-2 md:flex md:items-center md:justify-end">
                 <span className="relative inline-block whitespace-nowrap text-[15px] font-normal tracking-[-0.01em] text-[var(--fg)]">
                   View case study
                   <span className="absolute left-0 -bottom-0.5 h-[1px] w-0 bg-[#584dff] transition-all duration-400 group-hover:w-full" />

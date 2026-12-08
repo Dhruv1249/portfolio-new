@@ -113,31 +113,33 @@ export function CaseStudyView({
         </section>
 
         {/* Narrative Architecture Sections */}
-        <section className="px-6 space-y-20 pb-28">
-          {project.sections.map((section, idx) => (
-            <ScrollFadeText
-              key={section.title}
-              className="grid grid-cols-1 gap-6 border-t border-[var(--border-subtle)] pt-10 md:grid-cols-12"
-            >
-              <div className="md:col-span-4">
-                <span className="font-mono-tech text-xs text-[#584dff]">
-                  0{idx + 1}
-                </span>
-                <h2 className="mt-2 font-editorial text-3xl md:text-4xl font-light">
-                  {section.title}
-                </h2>
-              </div>
-              <div className="md:col-span-6 md:col-start-6">
-                <p className="text-[18px] md:text-[22px] leading-[1.45] text-[var(--text-regular)]">
-                  {section.body}
-                </p>
-              </div>
-            </ScrollFadeText>
-          ))}
+        <section className="px-6 pb-24">
+          <div className="divide-y divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)]">
+            {project.sections.map((section, idx) => (
+              <ScrollFadeText
+                key={section.title}
+                className="grid grid-cols-1 gap-6 py-12 md:grid-cols-12"
+              >
+                <div className="md:col-span-4">
+                  <span className="font-mono-tech text-xs text-[#584dff]">
+                    0{idx + 1}
+                  </span>
+                  <h2 className="mt-2 font-editorial text-3xl md:text-4xl font-light">
+                    {section.title}
+                  </h2>
+                </div>
+                <div className="md:col-span-6 md:col-start-6">
+                  <p className="text-[18px] md:text-[22px] leading-[1.45] text-[var(--text-regular)]">
+                    {section.body}
+                  </p>
+                </div>
+              </ScrollFadeText>
+            ))}
+          </div>
         </section>
 
-        {/* StatRows: Balanced 12-Col Editorial Grid (Zero empty void, full-width aligned borders) */}
-        <section className="px-6 pb-28">
+        {/* StatRows: Balanced 12-Col Editorial Grid */}
+        <section className="px-6 pb-24">
           <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="mb-3 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
@@ -182,7 +184,7 @@ export function CaseStudyView({
         </section>
 
         {/* NextCaseStudy: Giant Background Ticker Behind Centered Portrait Card */}
-        <section className="relative overflow-hidden border-t border-[var(--border-subtle)] py-28 md:py-36">
+        <section className="relative overflow-hidden py-24 md:py-32">
           <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden whitespace-nowrap opacity-15">
             <div className="animate-marquee">
               {Array.from({ length: 4 }).map((_, i) => (
