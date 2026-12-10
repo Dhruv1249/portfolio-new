@@ -70,7 +70,7 @@ export default function WorkPage() {
               {/* Track 1: Index */}
               <div className="flex items-center gap-3 md:col-start-1 md:col-span-1">
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] font-editorial text-2xl font-light group-hover:border-[#584dff] group-hover:text-[#584dff] transition-colors">
-                  0{index + 1}
+                  {String(index + 1).padStart(2, "0")}
                 </div>
               </div>
 

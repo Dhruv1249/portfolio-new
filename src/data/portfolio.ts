@@ -53,7 +53,8 @@ export interface ProjectItem {
     | "jobcruiser"
     | "marketplace"
     | "k8s"
-    | "varanasi";
+    | "varanasi"
+    | "acersense";
   mockupCaption: string;
   sections: ProjectSection[];
 }
@@ -113,6 +114,12 @@ export const PROFILE = {
   ],
   openSource: [
     {
+      repo: "Dhruv1249/dms-acer-sense",
+      role: "Creator & Maintainer (Open Source Plugin)",
+      detail:
+        "Created Acer Sense Pro for Dux Shell (DankMaterialShell): a full QML hardware control center interfacing with linuwu-sense sysfs nodes for custom CPU/GPU fan curves, 4-zone RGB lighting, battery calibration, LCD overdrive, and Polkit pkexec privilege setup.",
+    },
+    {
       repo: "monkeytypegame/monkeytype",
       role: "Content Contributor",
       detail:
@@ -152,8 +159,8 @@ export const HIGHLIGHTS: HighlightNotification[] = [
   {
     id: "oss",
     badge: "Open Source",
-    title: "Contributions to Monkeytype & Arch Linux archinstall",
-    subtitle: "Expanding Hindi localization and literary typing datasets.",
+    title: "Acer Sense Pro, Monkeytype & Arch Linux",
+    subtitle: "Creator of dms-acer-sense for Dux Shell & Hindi OSS locales.",
     href: "/about",
   },
 ];
@@ -643,6 +650,70 @@ export const PROJECTS: ProjectItem[] = [
       {
         title: "Zero-Friction Owner CMS & Revalidation",
         body: "Empowered the business owner to update pricing, hotels, and packages directly inside Google Sheets, triggering Vercel on-demand revalidation via Google Apps Script without touching code.",
+      },
+    ],
+  },
+  {
+    slug: "acer-sense-pro",
+    name: "Acer Sense Pro",
+    shortTag: "Dux Shell Hardware Plugin",
+    category: "Systems & Rust",
+    timeline: "2026 — Present",
+    role: "Creator & Maintainer",
+    summary:
+      "Open-source Dux Shell hardware control center for Acer Nitro & Predator laptops backed by Linuwu-Sense sysfs nodes.",
+    editorialIntro:
+      "Created to bring complete Linux hardware parity to Dux Shell (DankMaterialShell)—uniting Quickshell QML controls, custom CPU/GPU fan curves, 4-zone RGB lighting, battery calibration, LCD overdrive, and Polkit privilege elevation.",
+    disciplines: [
+      "Linux Kernel Sysfs",
+      "Quickshell & QML",
+      "Polkit Elevation",
+    ],
+    stack: [
+      "QML / Quickshell",
+      "POSIX Shell",
+      "Linuwu-Sense",
+      "Polkit (pkexec)",
+      "envycontrol",
+      "Dux Shell ≥2.0",
+    ],
+    shaderColors: {
+      primary: [0.58, 0.44, 1.0],
+      secondary: [0.06, 0.04, 0.14],
+    },
+    imageSrc: "/images/work-acer-sense-overview.png",
+    gallery: [
+      {
+        src: "/images/work-acer-sense-overview.png",
+        caption: "Overview · ACPI Power Profiles, Live Thermals & Custom Fan Curves",
+      },
+      {
+        src: "/images/work-acer-sense-features.png",
+        caption: "Features · 80% Charge Limiter, Calibration Cycle & LCD Overdrive",
+      },
+      {
+        src: "/images/work-acer-sense-keyboard.png",
+        caption: "Keyboard RGB · 8 Dynamic Effects & 4-Zone Per-Key Customization",
+      },
+    ],
+    layoutVariant: "layoutType1",
+    featured: false,
+    githubUrl: "https://github.com/Dhruv1249/dms-acer-sense",
+    metrics: [
+      { value: "8", label: "Dynamic RGB lighting modes" },
+      { value: "5", label: "ACPI power profile presets" },
+      { value: "0", label: "Idle dGPU polling wakeups" },
+    ],
+    mockupType: "acersense",
+    mockupCaption: "Dux Shell bar widget · Linuwu-Sense sysfs & custom fan/RGB controls",
+    sections: [
+      {
+        title: "Full Sysfs Parity & Whitelisted Polkit Helper",
+        body: "Interfaces directly with linuwu-sense DKMS sysfs paths through a strictly validated POSIX helper (/usr/local/bin/acer-ctl), supporting one-click in-extension Polkit pkexec setup for fan curves, battery limits, LCD overdrive, and 4-zone RGB control.",
+      },
+      {
+        title: "Zero-Drain Telemetry Across Intel, AMD & NVIDIA",
+        body: "Supports coretemp (Intel), k10temp/zenpower (AMD Ryzen), envycontrol GPU MUX switching, and lazy nvidia-smi querying so discrete GPUs incur zero power wakeups whenever the popout is closed.",
       },
     ],
   },

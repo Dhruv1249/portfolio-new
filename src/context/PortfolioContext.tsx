@@ -21,12 +21,26 @@ import {
 import type { ProfileData } from "@/sanity/lib/queries";
 
 type Theme = "dark" | "light";
+type PortalPhase = "closed" | "open" | "closing";
+
+interface PortalMenuState {
+  phase: PortalPhase;
+  scrollY: number;
+  docHeight: number;
+  path: string;
+}
 
 interface PortfolioContextValue {
   theme: Theme;
   toggleTheme: () => void;
   menuOpen: boolean;
+  menuClosing: boolean;
+  menuScrollY: number;
+  menuDocHeight: number;
+  menuPath: string;
   setMenuOpen: (open: boolean) => void;
+  finishClosingMenu: () => void;
+  closeMenuImmediate: () => void;
   toggleMenu: () => void;
   scrollToTop: () => void;
   projects: ProjectItem[];
@@ -87,7 +101,14 @@ export function PortfolioProvider({
     getThemeSnapshot,
     getServerThemeSnapshot
   );
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [portalState, setPortalState] = useState<PortalMenuState>({
+    phase: "closed",
+    scrollY: 0,
+    docHeight: 0,
+    path: "/",
+  });
+  const menuOpen = portalState.phase === "open";
+  const menuClosing = portalState.phase === "closing";
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -100,7 +121,40 @@ export function PortfolioProvider({
     window.dispatchEvent(new Event(THEME_EVENT));
   };
 
-  const toggleMenu = () => setMenuOpen((prev) => !prev);
+  const setMenuOpen = (open: boolean) => {
+    if (open) {
+      setPortalState({
+        phase: "open",
+        scrollY: typeof window !== "undefined" ? window.scrollY : 0,
+        docHeight:
+          typeof document !== "undefined"
+            ? document.documentElement.scrollHeight
+            : 0,
+        path: pathname || "/",
+      });
+    } else {
+      setPortalState((prev) =>
+        prev.phase === "closed" ? prev : { ...prev, phase: "closing" }
+      );
+    }
+  };
+
+  const finishClosingMenu = () => {
+    setPortalState((prev) =>
+      prev.phase === "closing" ? { ...prev, phase: "closed" } : prev
+    );
+  };
+
+  const closeMenuImmediate = () => {
+    setPortalState({
+      phase: "closed",
+      scrollY: 0,
+      docHeight: 0,
+      path: pathname || "/",
+    });
+  };
+
+  const toggleMenu = () => setMenuOpen(!menuOpen);
 
   const scrollToTop = () => {
     if (lenisRef.current) {
@@ -135,6 +189,13 @@ export function PortfolioProvider({
     };
   }, [isStudio]);
 
+  // Pause Lenis inertial scroll while menu portal is open so underlying scroll stays locked
+  useEffect(() => {
+    if (!lenisRef.current) return;
+    if (menuOpen) lenisRef.current.stop();
+    else lenisRef.current.start();
+  }, [menuOpen]);
+
   useEffect(() => {
     if (isStudio) return;
     lenisRef.current?.scrollTo(0, { immediate: true, force: true });
@@ -144,7 +205,9 @@ export function PortfolioProvider({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && menuOpen) {
-        setMenuOpen(false);
+        setPortalState((prev) =>
+          prev.phase === "open" ? { ...prev, phase: "closing" } : prev
+        );
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -157,7 +220,13 @@ export function PortfolioProvider({
         theme,
         toggleTheme,
         menuOpen,
+        menuClosing,
+        menuScrollY: portalState.scrollY,
+        menuDocHeight: portalState.docHeight,
+        menuPath: portalState.path,
         setMenuOpen,
+        finishClosingMenu,
+        closeMenuImmediate,
         toggleMenu,
         scrollToTop,
         projects,

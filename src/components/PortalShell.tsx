@@ -19,7 +19,13 @@ const PRIMARY_NAV = [
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const {
     menuOpen,
+    menuClosing,
+    menuScrollY,
+    menuDocHeight,
+    menuPath,
     setMenuOpen,
+    finishClosingMenu,
+    closeMenuImmediate,
     scrollToTop,
     featuredProjects,
     highlights,
@@ -32,12 +38,23 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
+  const sameRoute = (pathname || "/") === menuPath;
+  const portalLocked = (menuOpen || menuClosing) && sameRoute;
+  const lockedScrollY = portalLocked ? menuScrollY : 0;
+
   const visibleHighlights = highlights.filter(
     (h) => !dismissedIds.includes(h.id)
   );
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden">
+    <div
+      style={
+        portalLocked && menuDocHeight > 0
+          ? { minHeight: `${menuDocHeight}px` }
+          : undefined
+      }
+      className="relative min-h-screen w-full overflow-x-hidden"
+    >
       {/* Persistent Header */}
       <Navbar />
 
@@ -67,10 +84,12 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                           key={item.href}
                           href={item.href}
                           onClick={(e) => {
-                            setMenuOpen(false);
                             if (pathname === item.href) {
                               e.preventDefault();
+                              closeMenuImmediate();
                               scrollToTop();
+                            } else {
+                              setMenuOpen(false);
                             }
                           }}
                           className={`group flex items-baseline gap-3 font-editorial text-4xl sm:text-5xl md:text-6xl leading-[1.06] transition-colors ${
@@ -189,7 +208,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
 
-      {/* Main Page Content Container — only elevates into a transformed portal card when menuOpen */}
+      {/* Main Page Content Container — locks to a 100vh snapshot at current scrollY while menu is open */}
       <motion.div
         animate={
           menuOpen
@@ -206,18 +225,38 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 boxShadow: "0 0px 0px rgba(0, 0, 0, 0)",
               }
         }
-        style={menuOpen ? undefined : { transform: "none", boxShadow: "none" }}
+        style={
+          menuOpen || portalLocked
+            ? undefined
+            : { transform: "none", boxShadow: "none" }
+        }
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        onAnimationComplete={() => {
+          if (!menuOpen && menuClosing) {
+            finishClosingMenu();
+          }
+        }}
         onClick={() => {
           if (menuOpen) setMenuOpen(false);
         }}
-        className={`relative z-40 min-h-screen w-full origin-top bg-[var(--bg)] ${
+        className={`${
+          portalLocked
+            ? "fixed inset-0 z-40 h-screen w-full origin-top overflow-hidden bg-[var(--bg)]"
+            : "relative z-40 min-h-screen w-full origin-top bg-[var(--bg)]"
+        } ${
           menuOpen
-            ? "overflow-hidden max-lg:pointer-events-none max-lg:opacity-0 cursor-pointer ring-1 ring-black/15 pointer-events-auto"
+            ? "max-lg:pointer-events-none max-lg:opacity-0 cursor-pointer ring-1 ring-black/15 pointer-events-auto"
             : ""
         }`}
       >
-        <div className={menuOpen ? "pointer-events-none select-none" : ""}>
+        <div
+          style={
+            portalLocked && lockedScrollY > 0
+              ? { transform: `translateY(-${lockedScrollY}px)` }
+              : undefined
+          }
+          className={menuOpen ? "pointer-events-none select-none" : ""}
+        >
           {children}
         </div>
       </motion.div>

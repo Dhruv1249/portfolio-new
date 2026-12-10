@@ -141,6 +141,7 @@ export const projectType = defineType({
           "marketplace",
           "k8s",
           "varanasi",
+          "acersense",
         ],
       },
       initialValue: "kernel",
