@@ -34,7 +34,7 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
+    <div className="min-h-screen bg-transparent text-[var(--fg)]">
       <main className="mx-auto max-w-[1520px] px-5 pt-32 pb-24 md:px-10 md:pt-40">
         <div className="grid grid-cols-1 gap-16 lg:grid-cols-12">
           {/* Left: Direct Details */}
@@ -103,7 +103,7 @@ export default function ContactPage() {
           <div className="lg:col-span-6">
             <form
               onSubmit={handleSubmit}
-              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-6 sm:p-8 space-y-6"
+              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/82 backdrop-blur-xl p-6 sm:p-8 space-y-6"
             >
               <div>
                 <label className="block font-mono-tech text-xs uppercase tracking-wider text-[var(--text-subtle)]">
@@ -115,7 +115,7 @@ export default function ContactPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Alex Rivera"
-                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff]"
+                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)]/85 px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff]"
                 />
               </div>
 
@@ -129,7 +129,7 @@ export default function ContactPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="alex@company.com"
-                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff]"
+                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)]/85 px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff]"
                 />
               </div>
 
@@ -143,7 +143,7 @@ export default function ContactPage() {
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Tell me about your team, role, or project..."
-                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff]"
+                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)]/85 px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff]"
                 />
               </div>
 

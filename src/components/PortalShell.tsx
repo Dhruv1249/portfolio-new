@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, X } from "lucide-react";
 import { usePortfolio } from "@/context/PortfolioContext";
 import { Navbar } from "./Navbar";
+import { BasReliefSculpture, ReliefVariant } from "./BasReliefSculpture";
 
 const PRIMARY_NAV = [
   { label: "Home", href: "/" },
@@ -16,8 +17,32 @@ const PRIMARY_NAV = [
   { label: "Get in Touch", href: "/contact" },
 ];
 
+const PROJECT_VARIANTS = new Set<string>([
+  "kernel-r",
+  "prtracker",
+  "calyx",
+  "open-overleaf",
+  "escom-grid",
+  "job-cruiser",
+  "ai-marketplace",
+  "k8s-lifecycle-controller",
+  "varanasi-tours",
+  "acer-sense-pro",
+]);
+
+function slugSeed(slug?: string): number {
+  if (!slug) return 0;
+  let h = 2166136261;
+  for (let i = 0; i < slug.length; i++) {
+    h ^= slug.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 1000) / 1000;
+}
+
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const {
+    theme,
     menuOpen,
     menuClosing,
     menuScrollY,
@@ -27,6 +52,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     finishClosingMenu,
     closeMenuImmediate,
     scrollToTop,
+    projects,
     featuredProjects,
     highlights,
     profile,
@@ -38,6 +64,33 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
+  const isHome = pathname === "/";
+  const activeSlug = pathname?.startsWith("/work/")
+    ? pathname.slice("/work/".length).split("/")[0]
+    : undefined;
+  const activeCaseProject = activeSlug
+    ? projects.find((p) => p.slug === activeSlug)
+    : undefined;
+
+  const routeVariant: ReliefVariant =
+    pathname === "/work"
+      ? "work"
+      : activeSlug
+        ? PROJECT_VARIANTS.has(activeSlug)
+          ? (activeSlug as ReliefVariant)
+          : activeCaseProject?.category === "Systems & Rust"
+            ? "case-systems"
+            : activeCaseProject?.category === "AI & ML"
+              ? "case-ai"
+              : activeCaseProject?.category === "Cloud & K8s"
+                ? "case-cloud"
+                : "case-fullstack"
+        : pathname === "/capabilities"
+          ? "capabilities"
+          : pathname === "/about"
+            ? "about"
+            : "contact";
+  const routeSeed = slugSeed(activeSlug);
   const sameRoute = (pathname || "/") === menuPath;
   const portalLocked = (menuOpen || menuClosing) && sameRoute;
   const lockedScrollY = portalLocked ? menuScrollY : 0;
@@ -58,7 +111,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       {/* Persistent Header */}
       <Navbar />
 
-      {/* Light Menu Backdrop (revealed behind the scaled-down ContentMask portal) */}
+      {/* Always-Dark Menu Backdrop (revealed behind the scaled-down ContentMask portal) */}
       <AnimatePresence>
         {menuOpen && (
           <motion.div
@@ -67,13 +120,22 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-30 overflow-y-auto bg-[#f3f4f6] text-black px-5 pt-24 pb-10 md:px-10 md:pt-28"
+            className="fixed inset-0 z-30 overflow-y-auto bg-[#050509] text-white px-5 pt-24 pb-10 md:px-10 md:pt-28"
           >
-            <div className="mx-auto grid max-w-[1520px] grid-cols-1 gap-10 lg:grid-cols-12">
+            {/* Permanent Dark-Mode Sculptural Bas-Relief behind Menu Portal */}
+            <div className="pointer-events-none fixed inset-0 z-0">
+              <BasReliefSculpture
+                variant="menu"
+                isLight={false}
+                subtle={false}
+              />
+            </div>
+
+            <div className="relative z-10 mx-auto grid max-w-[1520px] grid-cols-1 gap-10 lg:grid-cols-12">
               {/* Left Column: Serif Primary Navigation + Featured Project Pills */}
               <div className="flex flex-col justify-between lg:col-span-4">
                 <div>
-                  <p className="mb-4 font-mono-tech text-[11px] uppercase tracking-widest text-neutral-500">
+                  <p className="mb-4 font-mono-tech text-[11px] uppercase tracking-widest text-neutral-400">
                     Navigation
                   </p>
                   <nav className="flex flex-col gap-1">
@@ -94,8 +156,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                           }}
                           className={`group flex items-baseline gap-3 font-editorial text-4xl sm:text-5xl md:text-6xl leading-[1.06] transition-colors ${
                             active
-                              ? "text-[#584dff]"
-                              : "text-neutral-900 hover:text-[#584dff]"
+                              ? "text-[#7c73ff]"
+                              : "text-white hover:text-[#7c73ff]"
                           }`}
                         >
                           <span>{item.label}</span>
@@ -107,7 +169,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 </div>
 
                 <div className="mt-10">
-                  <p className="mb-3 font-mono-tech text-[11px] uppercase tracking-widest text-neutral-500">
+                  <p className="mb-3 font-mono-tech text-[11px] uppercase tracking-widest text-neutral-400">
                     Featured Case Studies
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -116,7 +178,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                         key={project.slug}
                         href={`/work/${project.slug}`}
                         onClick={() => setMenuOpen(false)}
-                        className="rounded-full border border-neutral-300 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-neutral-800 transition-colors hover:border-[#584dff] hover:bg-[#584dff] hover:text-white"
+                        className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-neutral-200 backdrop-blur-md transition-colors hover:border-[#584dff] hover:bg-[#584dff] hover:text-white"
                       >
                         {project.name}
                       </Link>
@@ -124,12 +186,12 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                   </div>
                 </div>
 
-                <div className="mt-8 flex flex-wrap items-center gap-5 border-t border-neutral-300 pt-5 text-xs text-neutral-600">
+                <div className="mt-8 flex flex-wrap items-center gap-5 border-t border-white/15 pt-5 text-xs text-neutral-400">
                   <a
                     href={profile.github}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-black"
+                    className="hover:text-white"
                   >
                     GitHub
                   </a>
@@ -137,13 +199,13 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     href={profile.linkedin}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-black"
+                    className="hover:text-white"
                   >
                     LinkedIn
                   </a>
                   <a
                     href={`mailto:${profile.email}`}
-                    className="hover:text-black"
+                    className="hover:text-white"
                   >
                     {profile.email}
                   </a>
@@ -155,7 +217,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
               {/* Right Column: Staggered Dismissible Highlight Cards */}
               <div className="flex flex-col gap-3 lg:col-span-4 lg:items-end">
-                <p className="font-mono-tech text-[11px] uppercase tracking-widest text-neutral-500">
+                <p className="font-mono-tech text-[11px] uppercase tracking-widest text-neutral-400">
                   Recent Milestones
                 </p>
                 {visibleHighlights.map((item, idx) => (
@@ -164,7 +226,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     initial={{ opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.06 * idx, duration: 0.3 }}
-                    className="relative w-full max-w-sm rounded-2xl border border-black/10 bg-white/85 p-4 shadow-sm backdrop-blur-md transition-shadow hover:shadow-md"
+                    className="relative w-full max-w-sm rounded-2xl border border-white/12 bg-white/[0.06] p-4 shadow-lg backdrop-blur-md transition-colors hover:bg-white/[0.09]"
                   >
                     <button
                       type="button"
@@ -172,7 +234,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                         setDismissedIds((prev) => [...prev, item.id])
                       }
                       aria-label={`Dismiss ${item.title}`}
-                      className="absolute top-3 right-3 rounded-full p-1 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black cursor-pointer"
+                      className="absolute top-3 right-3 rounded-full p-1 text-neutral-400 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -181,13 +243,13 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                       onClick={() => setMenuOpen(false)}
                       className="block pr-6"
                     >
-                      <span className="inline-block rounded-full bg-[#584dff]/10 px-2.5 py-0.5 font-mono-tech text-[10px] font-medium text-[#584dff]">
+                      <span className="inline-block rounded-full bg-[#584dff]/20 px-2.5 py-0.5 font-mono-tech text-[10px] font-medium text-[#9c94ff]">
                         {item.badge}
                       </span>
-                      <h4 className="mt-2 text-sm font-medium leading-snug text-neutral-900">
+                      <h4 className="mt-2 text-sm font-medium leading-snug text-white">
                         {item.title}
                       </h4>
-                      <p className="mt-1 text-xs text-neutral-600">
+                      <p className="mt-1 text-xs text-neutral-400">
                         {item.subtitle}
                       </p>
                     </Link>
@@ -197,7 +259,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                   <button
                     type="button"
                     onClick={() => setDismissedIds([])}
-                    className="rounded-full border border-neutral-300 bg-white px-3.5 py-1.5 text-xs text-neutral-700 hover:border-black cursor-pointer"
+                    className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs text-neutral-200 hover:border-white/40 cursor-pointer"
                   >
                     Restore milestone cards
                   </button>
@@ -216,7 +278,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 scale: 0.28,
                 y: "12vh",
                 borderRadius: "28px",
-                boxShadow: "0 35px 80px rgba(0, 0, 0, 0.35)",
+                boxShadow: "0 40px 100px rgba(0, 0, 0, 0.78)",
               }
             : {
                 scale: 1,
@@ -245,17 +307,34 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             : "relative z-40 min-h-screen w-full origin-top bg-[var(--bg)]"
         } ${
           menuOpen
-            ? "max-lg:pointer-events-none max-lg:opacity-0 cursor-pointer ring-1 ring-black/15 pointer-events-auto"
+            ? "max-lg:pointer-events-none max-lg:opacity-0 cursor-pointer ring-1 ring-white/20 pointer-events-auto"
             : ""
         }`}
       >
+        {!isHome && (
+          <div className="pointer-events-none fixed inset-0 z-0">
+            <BasReliefSculpture
+              variant={routeVariant}
+              accentColor={activeCaseProject?.shaderColors.primary}
+              seed={routeSeed}
+              isLight={theme === "light"}
+              subtle
+              trackScroll
+              forcedScrollY={portalLocked ? lockedScrollY : undefined}
+            />
+          </div>
+        )}
         <div
           style={
             portalLocked && lockedScrollY > 0
               ? { transform: `translateY(-${lockedScrollY}px)` }
               : undefined
           }
-          className={menuOpen ? "pointer-events-none select-none" : ""}
+          className={
+            menuOpen
+              ? "relative z-10 pointer-events-none select-none"
+              : "relative z-10"
+          }
         >
           {children}
         </div>

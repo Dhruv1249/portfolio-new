@@ -19,7 +19,7 @@ export function CaseStudyView({
   const hasRealScreenshot = usesRealScreenshot(project);
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
+    <div className="min-h-screen bg-transparent text-[var(--fg)]">
       <main className="mx-auto max-w-[1440px]">
         {/* CaseStudyHero */}
         <section className="px-6 pt-28 md:pt-36">

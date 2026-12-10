@@ -67,13 +67,13 @@ export function Navbar() {
   const isCapsule = !isHome && scrolled && !menuOpen;
 
   const navTextClass = menuOpen
-    ? "text-black"
+    ? "text-white"
     : isHome
       ? "text-white"
       : "text-[var(--fg)]";
 
   const pillSurfaceClass = menuOpen
-    ? "bg-black/8 border-black/15 text-black hover:bg-black/14"
+    ? "bg-white/[0.10] border-white/15 text-white hover:bg-white/[0.18] backdrop-blur-[14px]"
     : isHome
       ? "bg-[rgba(185,185,185,0.2)] border-transparent text-white hover:bg-white/28 backdrop-blur-[14px]"
       : "bg-[var(--button-bg)] border-[var(--pill-border)] text-[var(--fg)] hover:bg-[var(--button-bg-hover)] backdrop-blur-[14px]";

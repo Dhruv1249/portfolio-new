@@ -102,7 +102,7 @@ const HERO_CARDS: {
 
 export default function CapabilitiesPage() {
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
+    <div className="min-h-screen bg-transparent text-[var(--fg)]">
       <main className="pt-32 pb-24 md:pt-40">
         {/* Centered Serif Hero */}
         <section className="mx-auto max-w-[1440px] px-6 text-center">

@@ -26,7 +26,7 @@ export default function WorkPage() {
       : projects.filter((p) => p.category === selectedCategory);
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
+    <div className="min-h-screen bg-transparent text-[var(--fg)]">
       <main className="mx-auto max-w-[1440px]">
         {/* Sticky Editorial Hero matching Metalab WorkList_titleContainer */}
         <section className="flex min-h-[340px] md:h-[450px] items-center px-6 pt-24 pb-8">

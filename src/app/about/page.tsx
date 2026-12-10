@@ -10,7 +10,7 @@ import { Footer } from "@/components/Footer";
 export default function AboutPage() {
   const { profile } = usePortfolio();
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
+    <div className="min-h-screen bg-transparent text-[var(--fg)]">
       <main className="mx-auto max-w-[1520px] px-5 pt-32 pb-24 md:px-10 md:pt-40">
         {/* Hero */}
         <div className="max-w-4xl">
