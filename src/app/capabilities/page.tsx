@@ -1,8 +1,17 @@
 "use client";
 
 import React from "react";
-import { ShaderBackdrop } from "@/components/ShaderBackdrop";
-import { MaskedMetric, ScrollFadeText } from "@/components/ScrollReveal";
+import { motion } from "framer-motion";
+import {
+  MaskedMetric,
+  MaskedReveal,
+  ScrollFadeText,
+  ScrollHairline,
+} from "@/components/ScrollReveal";
+import {
+  CapabilityArtworkMode,
+  CapabilityCanvasCard,
+} from "@/components/CapabilityCanvasCard";
 import { Footer } from "@/components/Footer";
 
 const DISCIPLINES = [
@@ -75,28 +84,32 @@ const PRINCIPLES = [
 ];
 
 const HERO_CARDS: {
+  index: string;
   label: string;
-  image: string;
-  primary: [number, number, number];
-  secondary: [number, number, number];
+  sublabel: string;
+  mode: CapabilityArtworkMode;
+  accentHex: string;
 }[] = [
   {
+    index: "01",
     label: "Kernel & Memory",
-    image: "/images/work-kernel.jpg",
-    primary: [0.345, 0.302, 1.0],
-    secondary: [0.05, 0.04, 0.14],
+    sublabel: "Ring 0->3 · Allocators",
+    mode: "wireframe",
+    accentHex: "#584dff",
   },
   {
+    index: "02",
     label: "AI & Protocols",
-    image: "/images/work-overleaf.jpg",
-    primary: [0.55, 0.35, 1.0],
-    secondary: [0.1, 0.02, 0.25],
+    sublabel: "MCP · Agentic Cascades",
+    mode: "glyph",
+    accentHex: "#8c72ff",
   },
   {
+    index: "03",
     label: "Cloud & Grid",
-    image: "/images/work-kernel.jpg",
-    primary: [0.22, 0.56, 0.96],
-    secondary: [0.02, 0.08, 0.22],
+    sublabel: "K3s Failover · Telemetry",
+    mode: "topographic",
+    accentHex: "#3898ff",
   },
 ];
 
@@ -104,34 +117,54 @@ export default function CapabilitiesPage() {
   return (
     <div className="min-h-screen bg-transparent text-[var(--fg)]">
       <main className="pt-32 pb-24 md:pt-40">
-        {/* Centered Serif Hero */}
+        {/* Centered Serif Hero with Subtle Rise & Two-Tone Heading */}
         <section className="mx-auto max-w-[1440px] px-6 text-center">
-          <p className="mb-4 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
-            Capabilities &amp; Craft
-          </p>
-          <h1 className="mx-auto max-w-4xl font-editorial text-5xl sm:text-7xl md:text-[88px] font-light leading-[1.02] tracking-[-0.02em]">
-            Odds are you need both deep systems &amp; sharp interfaces
-          </h1>
+          <motion.div
+            initial={{ y: 14 }}
+            animate={{ y: 0 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <p className="mb-4 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
+              [ Capabilities &amp; Craft ]
+            </p>
+            <h1 className="mx-auto max-w-4xl font-editorial text-5xl sm:text-7xl md:text-[88px] font-light leading-[1.02] tracking-[-0.02em]">
+              Odds are you need both{" "}
+              <span className="text-[var(--text-subtle)]">
+                deep systems &amp; sharp interfaces
+              </span>
+            </h1>
+          </motion.div>
 
-          {/* 3-Column Rounded Artwork + Shader Collage */}
+          {/* 3-Column Live Architectural Canvas Cards */}
           <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-3">
             {HERO_CARDS.map((card) => (
               <div
                 key={card.label}
-                className="relative h-64 md:h-80 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-black"
+                className="group relative h-64 md:h-80 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[#08080c]"
               >
-                <ShaderBackdrop
-                  primaryColor={card.primary}
-                  secondaryColor={card.secondary}
+                <CapabilityCanvasCard
+                  mode={card.mode}
+                  accentHex={card.accentHex}
                 />
-                <img
-                  src={card.image}
-                  alt={card.label}
-                  className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55 mix-blend-lighten"
+                {/* Subtle bottom scrim so canvas art never washes out pill labels */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-28 bg-gradient-to-t from-[#08080c] via-[#08080c]/75 to-transparent"
                 />
-                <div className="relative z-10 flex h-full items-end p-5 text-left">
-                  <span className="rounded-full border border-white/20 bg-black/55 px-3.5 py-1.5 font-mono-tech text-xs text-white backdrop-blur-md">
-                    {card.label}
+                {/* Crisp ICOMAT-style corner registration ticks */}
+                <span className="pointer-events-none absolute top-3 left-3 z-10 h-1.5 w-1.5 bg-white/35" />
+                <span className="pointer-events-none absolute top-3 right-3 z-10 h-1.5 w-1.5 bg-white/35" />
+                <div className="pointer-events-none relative z-10 flex h-full items-end justify-between p-5 text-left">
+                  <div>
+                    <span className="inline-block rounded-full border border-white/20 bg-black/65 px-3.5 py-1.5 font-mono-tech text-xs text-white backdrop-blur-md">
+                      {card.label}
+                    </span>
+                    <p className="mt-2 font-mono-tech text-[10px] uppercase tracking-widest text-white/50">
+                      {card.sublabel}
+                    </p>
+                  </div>
+                  <span className="font-mono-tech text-[11px] text-white/35">
+                    {card.index}
                   </span>
                 </div>
               </div>
@@ -154,9 +187,10 @@ export default function CapabilitiesPage() {
             </div>
           </ScrollFadeText>
 
-          <div className="mt-16 grid grid-cols-1 gap-10 border-t border-[var(--border-subtle)] pt-12 md:grid-cols-3">
+          <ScrollHairline className="mt-16" />
+          <div className="grid grid-cols-1 gap-10 pt-12 md:grid-cols-3">
             {DISCIPLINES.map((col) => (
-              <div key={col.title}>
+              <MaskedReveal key={col.title}>
                 <h3 className="font-editorial text-2xl md:text-3xl font-light text-[var(--fg)]">
                   {col.title}
                 </h3>
@@ -170,7 +204,7 @@ export default function CapabilitiesPage() {
                     </li>
                   ))}
                 </ul>
-              </div>
+              </MaskedReveal>
             ))}
           </div>
         </section>

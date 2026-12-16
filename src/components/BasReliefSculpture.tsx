@@ -83,6 +83,7 @@ uniform float u_seed;
 uniform float u_isLight;
 uniform float u_subtle;
 uniform float u_scroll;
+uniform float u_viewScaleY;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -182,8 +183,8 @@ float bandMask(float localY, float period) {
 }
 
 vec2 uvToDoc(vec2 uvCoord, float aspect) {
-  float docY = (1.0 - uvCoord.y) + u_scroll;
-  float docX = (uvCoord.x - 0.5) * aspect;
+  float docY = (1.0 - uvCoord.y) * u_viewScaleY + u_scroll;
+  float docX = (uvCoord.x - 0.5) * (aspect * u_viewScaleY);
   return vec2(docX, docY);
 }
 
@@ -722,32 +723,34 @@ void main() {
   float rim  = pow(clamp(1.0 - dot(N, viewDir), 0.0, 1.0), 1.85) * smoothstep(0.02, 0.26, H);
   float spec = pow(max(dot(reflect(-keyDir, N), viewDir), 0.0), 26.0);
 
-  // DARK MODE: Honed Obsidian & Architectural Basalt (restrained accent edge, zero neon AI glow)
-  vec3 darkBase = vec3(0.018, 0.020, 0.026);
-  vec3 darkMid  = vec3(0.125, 0.132, 0.162);
-  vec3 darkHi   = vec3(0.340, 0.355, 0.425);
+  // DARK MODE: Recessed Honed Obsidian & Architectural Basalt behind foreground text
+  vec3 darkBase = vec3(0.015, 0.017, 0.023);
+  vec3 darkMid  = mix(vec3(0.125, 0.132, 0.162), vec3(0.088, 0.094, 0.120), u_subtle);
+  vec3 darkHi   = mix(vec3(0.340, 0.355, 0.425), vec3(0.220, 0.232, 0.288), u_subtle);
 
-  float darkShade = (0.24 + 0.76 * diff) * mix(shadow, 1.0, 0.16);
+  float darkShade = (0.22 + 0.78 * diff) * mix(shadow, 1.0, 0.14);
   vec3 darkCol = mix(darkBase, darkMid, clamp(darkShade, 0.0, 1.0)) * ao;
   darkCol += (darkHi - darkMid) * pow(diff, 2.2) * shadow * smoothstep(0.015, 0.26, H);
-  darkCol += vec3(0.58, 0.62, 0.76) * spec * 0.24 * shadow;
-  darkCol += u_accent * (rim * 0.28 + fill * 0.06 * smoothstep(0.03, 0.30, H));
-  darkCol += vec3(plasterGrain * 0.45);
+  darkCol += vec3(0.55, 0.58, 0.72) * spec * mix(0.24, 0.14, u_subtle) * shadow;
+  darkCol += u_accent * (rim * mix(0.28, 0.18, u_subtle) + fill * 0.04 * smoothstep(0.03, 0.30, H));
+  darkCol += vec3(plasterGrain * mix(0.45, 0.28, u_subtle));
 
-  // LIGHT MODE: Crisp Honed Gallery Limestone
-  vec3 lightShadow = mix(vec3(0.640, 0.646, 0.668), vec3(0.700, 0.706, 0.726), u_subtle);
-  vec3 lightWall   = mix(vec3(0.892, 0.896, 0.906), vec3(0.920, 0.924, 0.932), u_subtle);
-  vec3 lightPeak   = vec3(0.986, 0.988, 0.994);
+  // LIGHT MODE: Rich Sculpted Gallery Limestone with real shadow depth (not bland flat white)
+  vec3 lightShadow = mix(vec3(0.555, 0.568, 0.602), vec3(0.620, 0.632, 0.664), u_subtle);
+  vec3 lightWall   = mix(vec3(0.842, 0.848, 0.864), vec3(0.875, 0.880, 0.892), u_subtle);
+  vec3 lightPeak   = mix(vec3(0.955, 0.958, 0.968), vec3(0.942, 0.946, 0.956), u_subtle);
 
-  float lightShade = clamp(0.34 + 0.66 * diff, 0.0, 1.0) * mix(0.52, 1.0, shadow);
-  vec3 lightCol = mix(lightShadow, lightWall, smoothstep(0.18, 0.72, lightShade)) * ao;
-  lightCol = mix(lightCol, lightPeak, smoothstep(0.58, 0.96, diff * shadow) * smoothstep(0.02, 0.28, H));
-  lightCol += vec3(plasterGrain * 0.65);
+  float lightShade = clamp(0.30 + 0.70 * diff, 0.0, 1.0) * mix(0.46, 1.0, shadow);
+  vec3 lightCol = mix(lightShadow, lightWall, smoothstep(0.16, 0.72, lightShade)) * ao;
+  lightCol = mix(lightCol, lightPeak, smoothstep(0.56, 0.96, diff * shadow) * smoothstep(0.02, 0.28, H));
+  lightCol += vec3(plasterGrain * mix(0.65, 0.42, u_subtle));
 
   vec3 col = mix(darkCol, lightCol, u_isLight);
 
+  // Atmospheric edge depth without brightening behind dark ink in Light Mode
   float vig = dot(v_uv - 0.5, v_uv - 0.5);
-  col *= mix(1.0 - vig * 0.32, 1.0 - vig * 0.12, u_isLight);
+  float leftFocus = smoothstep(0.65, -0.35, v_uv.x - 0.5) * u_subtle;
+  col *= mix(1.0 - vig * 0.34 - leftFocus * 0.14, 1.0 - vig * 0.14, u_isLight);
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -905,15 +908,26 @@ export function BasReliefSculpture({
       isLight: gl.getUniformLocation(reliefProg, "u_isLight"),
       subtle: gl.getUniformLocation(reliefProg, "u_subtle"),
       scroll: gl.getUniformLocation(reliefProg, "u_scroll"),
+      viewScaleY: gl.getUniformLocation(reliefProg, "u_viewScaleY"),
     };
 
     let width = 1440;
     let height = 900;
+    let viewScaleY = 1.0;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
       width = Math.max(1, Math.round(rect.width * dpr));
       height = Math.max(1, Math.round(rect.height * dpr));
+      const cssScale = rect.width / Math.max(window.innerWidth, 1);
+      const nextScaleY =
+        cssScale > 0.05
+          ? rect.height / Math.max(window.innerHeight * cssScale, 1)
+          : 1.0;
+      if (Math.abs(nextScaleY - viewScaleY) > 0.01) {
+        viewScaleY = nextScaleY;
+        needsDraw = true;
+      }
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -943,16 +957,19 @@ export function BasReliefSculpture({
 
     let rafId = 0;
 
+    const initialIsLight =
+      stateRef.current.isLight ||
+      (stateRef.current.trackScroll &&
+        document.documentElement.getAttribute("data-theme") === "light");
     const curAccent: [number, number, number] = [...stateRef.current.accent];
-    let curIsLight = stateRef.current.isLight ? 1 : 0;
+    let curIsLight = initialIsLight ? 1 : 0;
     let curSubtle = stateRef.current.subtle ? 1 : 0;
     let lastScroll = -1;
     let lastVariant = -1;
     let lastSeed = -1;
     let idleStreak = 0;
 
-    const renderFrame = () => {
-      rafId = requestAnimationFrame(renderFrame);
+    const drawNow = () => {
       if (!isVisible || stateRef.current.paused) return;
 
       const tgt = stateRef.current;
@@ -963,7 +980,9 @@ export function BasReliefSculpture({
           : tgt.trackScroll
             ? window.scrollY
             : 0;
-      const scrollNorm = scrollPx / Math.max(window.innerHeight, 1);
+      // Move sculpted background at 0.42x speed relative to 1.0x DOM for true Z-depth separation
+      const parallax = tgt.trackScroll ? 0.42 : 1.0;
+      const scrollNorm = (scrollPx * parallax) / Math.max(window.innerHeight, 1);
 
       const scrollDelta = Math.abs(scrollNorm - lastScroll);
       const themeDelta =
@@ -1000,8 +1019,8 @@ export function BasReliefSculpture({
       curAccent[1] += (tgt.accent[1] - curAccent[1]) * 0.14;
       curAccent[2] += (tgt.accent[2] - curAccent[2]) * 0.14;
 
-      curIsLight += ((tgt.isLight ? 1 : 0) - curIsLight) * 0.18;
-      curSubtle += ((tgt.subtle ? 1 : 0) - curSubtle) * 0.18;
+      curIsLight += ((tgt.isLight ? 1 : 0) - curIsLight) * 0.42;
+      curSubtle += ((tgt.subtle ? 1 : 0) - curSubtle) * 0.35;
 
       gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1020,9 +1039,17 @@ export function BasReliefSculpture({
       gl.uniform1f(reliefLocs.isLight, curIsLight);
       gl.uniform1f(reliefLocs.subtle, curSubtle);
       gl.uniform1f(reliefLocs.scroll, scrollNorm);
+      gl.uniform1f(reliefLocs.viewScaleY, viewScaleY);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
 
+    const renderFrame = () => {
+      rafId = requestAnimationFrame(renderFrame);
+      drawNow();
+    };
+
+    // Draw initial frame synchronously so canvas never flashes blank black before first RAF
+    drawNow();
     rafId = requestAnimationFrame(renderFrame);
 
     return () => {

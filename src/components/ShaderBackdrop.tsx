@@ -5,6 +5,7 @@ import React, { useEffect, useRef } from "react";
 interface ShaderBackdropProps {
   primaryColor?: [number, number, number];
   secondaryColor?: [number, number, number];
+  smoothTransition?: boolean;
   className?: string;
 }
 
@@ -16,14 +17,20 @@ void main() {
 `;
 
 const FRAG_SRC = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform vec2 u_res;
 uniform float u_time;
 uniform vec3 u_colorA;
 uniform vec3 u_colorB;
 
 float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
 }
 
 float noise(vec2 p) {
@@ -68,16 +75,16 @@ void main() {
 
   float f = fbm(p * 1.35 + 2.2 * r);
 
-  float ridge = smoothstep(0.35, 0.88, f);
-  float specular = pow(clamp(1.0 - abs(f - 0.62) * 3.4, 0.0, 1.0), 3.0);
+  float ridge = smoothstep(0.32, 0.86, f);
+  float specular = pow(clamp(1.0 - abs(f - 0.62) * 3.4, 0.0, 1.0), 3.2);
 
-  vec3 base = vec3(0.015, 0.012, 0.025);
-  vec3 col = mix(base, u_colorB * 0.55, smoothstep(0.18, 0.72, f));
-  col = mix(col, u_colorA, ridge * 0.72);
-  col += u_colorA * specular * 0.55;
-  col += vec3(0.92, 0.94, 1.0) * pow(specular, 4.0) * 0.18;
+  vec3 base = u_colorB * 0.28 + vec3(0.012, 0.012, 0.018);
+  vec3 col = mix(base, u_colorB * 0.56, smoothstep(0.18, 0.74, f));
+  col = mix(col, u_colorA * 0.68, ridge * 0.52);
+  col += u_colorA * specular * 0.28;
+  col += vec3(0.92, 0.94, 1.0) * pow(specular, 4.0) * 0.11;
 
-  float vig = smoothstep(1.35, 0.22, length(p));
+  float vig = smoothstep(1.38, 0.22, length(p));
   col *= mix(0.42, 1.0, vig);
 
   gl_FragColor = vec4(col, 1.0);
@@ -87,13 +94,21 @@ void main() {
 export function ShaderBackdrop({
   primaryColor = [0.345, 0.302, 1.0],
   secondaryColor = [0.063, 0.0, 0.216],
+  smoothTransition = false,
   className = "",
 }: ShaderBackdropProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetColors = useRef({ a: primaryColor, b: secondaryColor });
+  const smoothRef = useRef(smoothTransition);
+  const redrawRef = useRef<((snap?: boolean) => void) | null>(null);
+
+  useEffect(() => {
+    smoothRef.current = smoothTransition;
+  }, [smoothTransition]);
 
   useEffect(() => {
     targetColors.current = { a: primaryColor, b: secondaryColor };
+    redrawRef.current?.(!smoothRef.current);
   }, [primaryColor, secondaryColor]);
 
   useEffect(() => {
@@ -104,6 +119,7 @@ export function ShaderBackdrop({
       antialias: false,
       depth: false,
       stencil: false,
+      preserveDrawingBuffer: true,
       powerPreference: "high-performance",
     });
     if (!gl) return;
@@ -147,33 +163,19 @@ export function ShaderBackdrop({
     const curA = [...targetColors.current.a];
     const curB = [...targetColors.current.b];
 
-    const updateSize = () => {
-      const scale = 0.45;
-      const w = Math.max(1, Math.floor(canvas.clientWidth * scale));
-      const h = Math.max(1, Math.floor(canvas.clientHeight * scale));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-        gl.viewport(0, 0, w, h);
-      }
-    };
-
-    updateSize();
-    const resizeObs = new ResizeObserver(updateSize);
-    resizeObs.observe(canvas);
-
     let rafId = 0;
     let isVisible = true;
     const start = performance.now();
     let lastFrame = 0;
 
-    const drawFrame = (now: number) => {
+    const drawFrame = (now: number, snap = false) => {
       const t = (now - start) * 0.001;
       const ta = targetColors.current.a;
       const tb = targetColors.current.b;
+      const rate = snap || !smoothRef.current ? 1.0 : 0.22;
       for (let i = 0; i < 3; i++) {
-        curA[i] += (ta[i] - curA[i]) * 0.08;
-        curB[i] += (tb[i] - curB[i]) * 0.08;
+        curA[i] += (ta[i] - curA[i]) * rate;
+        curB[i] += (tb[i] - curB[i]) * rate;
       }
 
       gl.uniform2f(uRes, canvas.width, canvas.height);
@@ -182,6 +184,23 @@ export function ShaderBackdrop({
       gl.uniform3f(uColorB, curB[0], curB[1], curB[2]);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
+    redrawRef.current = (snap = false) => drawFrame(performance.now(), snap);
+
+    const updateSize = () => {
+      const scale = 0.45;
+      const w = Math.max(1, Math.floor(canvas.clientWidth * scale));
+      const h = Math.max(1, Math.floor(canvas.clientHeight * scale));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        gl.viewport(0, 0, w, h);
+        drawFrame(performance.now());
+      }
+    };
+
+    updateSize();
+    const resizeObs = new ResizeObserver(updateSize);
+    resizeObs.observe(canvas);
 
     const tick = (now: number) => {
       if (!isVisible || document.hidden) {
@@ -231,6 +250,7 @@ export function ShaderBackdrop({
     startLoop();
 
     return () => {
+      redrawRef.current = null;
       stopLoop();
       resizeObs.disconnect();
       visObs.disconnect();

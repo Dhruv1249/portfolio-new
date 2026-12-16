@@ -71,7 +71,7 @@ void main() {
   matteFacet += vec3(0.92, 0.94, 1.0) * spec * 0.34;
   matteFacet += u_accent * rim * 0.36;
 
-  vec3 hotCore = mix(u_accent * 1.25 + vec3(0.35), vec3(0.97, 0.99, 1.0), 0.80);
+  vec3 hotCore = mix(u_accent * 1.15 + vec3(0.22), vec3(0.82, 0.86, 0.95), 0.52);
   float e = smoothstep(0.02, 0.58, v_energy);
   vec3 finalCol = mix(matteFacet, hotCore, e);
 

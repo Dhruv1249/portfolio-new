@@ -116,11 +116,12 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         {menuOpen && (
           <motion.div
             key="portal-menu-backdrop"
+            data-lenis-prevent
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-30 overflow-y-auto bg-[#050509] text-white px-5 pt-24 pb-10 md:px-10 md:pt-28"
+            className="fixed inset-0 z-30 overflow-y-auto overscroll-contain touch-pan-y bg-[#050509] text-white px-5 pt-24 pb-12 md:px-10 md:pt-28"
           >
             {/* Permanent Dark-Mode Sculptural Bas-Relief behind Menu Portal */}
             <div className="pointer-events-none fixed inset-0 z-0">
@@ -154,7 +155,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                               setMenuOpen(false);
                             }
                           }}
-                          className={`group flex items-baseline gap-3 font-editorial text-4xl sm:text-5xl md:text-6xl leading-[1.06] transition-colors ${
+                          className={`group flex items-baseline gap-3 py-1 font-editorial text-4xl sm:text-5xl md:text-6xl leading-[1.06] transition-colors ${
                             active
                               ? "text-[#7c73ff]"
                               : "text-white hover:text-[#7c73ff]"
@@ -178,7 +179,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                         key={project.slug}
                         href={`/work/${project.slug}`}
                         onClick={() => setMenuOpen(false)}
-                        className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-neutral-200 backdrop-blur-md transition-colors hover:border-[#584dff] hover:bg-[#584dff] hover:text-white"
+                        className="rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 sm:px-3.5 sm:py-1.5 text-xs font-medium text-neutral-200 backdrop-blur-md transition-colors hover:border-[#584dff] hover:bg-[#584dff] hover:text-white"
                       >
                         {project.name}
                       </Link>
@@ -191,7 +192,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     href={profile.github}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-white"
+                    className="py-1.5 hover:text-white"
                   >
                     GitHub
                   </a>
@@ -199,13 +200,13 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     href={profile.linkedin}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-white"
+                    className="py-1.5 hover:text-white"
                   >
                     LinkedIn
                   </a>
                   <a
                     href={`mailto:${profile.email}`}
-                    className="hover:text-white"
+                    className="py-1.5 hover:text-white"
                   >
                     {profile.email}
                   </a>
@@ -216,7 +217,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               <div className="hidden lg:block lg:col-span-4" />
 
               {/* Right Column: Staggered Dismissible Highlight Cards */}
-              <div className="flex flex-col gap-3 lg:col-span-4 lg:items-end">
+              <div className="flex flex-col items-stretch gap-3 lg:col-span-4 lg:items-end">
                 <p className="font-mono-tech text-[11px] uppercase tracking-widest text-neutral-400">
                   Recent Milestones
                 </p>
@@ -226,7 +227,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     initial={{ opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.06 * idx, duration: 0.3 }}
-                    className="relative w-full max-w-sm rounded-2xl border border-white/12 bg-white/[0.06] p-4 shadow-lg backdrop-blur-md transition-colors hover:bg-white/[0.09]"
+                    className="relative w-full lg:max-w-sm rounded-2xl border border-white/12 bg-white/[0.06] p-4 shadow-lg backdrop-blur-md transition-colors hover:bg-white/[0.09]"
                   >
                     <button
                       type="button"
@@ -234,7 +235,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                         setDismissedIds((prev) => [...prev, item.id])
                       }
                       aria-label={`Dismiss ${item.title}`}
-                      className="absolute top-3 right-3 rounded-full p-1 text-neutral-400 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                      className="absolute top-2.5 right-2.5 rounded-full p-2 text-neutral-400 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -270,14 +271,14 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
 
-      {/* Main Page Content Container — locks to a 100vh snapshot at current scrollY while menu is open */}
+      {/* Main Page Content Container — shows a tall vertical full-page portal preview while menu is open */}
       <motion.div
         animate={
           menuOpen
             ? {
-                scale: 0.28,
-                y: "12vh",
-                borderRadius: "28px",
+                scale: 0.335,
+                y: isHome ? "18vh" : "9vh",
+                borderRadius: "24px",
                 boxShadow: "0 40px 100px rgba(0, 0, 0, 0.78)",
               }
             : {
@@ -303,7 +304,9 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         }}
         className={`${
           portalLocked
-            ? "fixed inset-0 z-40 h-screen w-full origin-top overflow-hidden bg-[var(--bg)]"
+            ? `fixed inset-0 z-40 w-full origin-top overflow-hidden bg-[var(--bg)] ${
+                isHome ? "h-screen" : "h-[225vh]"
+              }`
             : "relative z-40 min-h-screen w-full origin-top bg-[var(--bg)]"
         } ${
           menuOpen

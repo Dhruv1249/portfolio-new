@@ -169,9 +169,9 @@ export function PortfolioProvider({
     if (isStudio) return;
 
     const lenis = new Lenis({
-      lerp: 0.14,
+      lerp: 0.28,
       smoothWheel: true,
-      wheelMultiplier: 1,
+      wheelMultiplier: 1.05,
     });
     lenisRef.current = lenis;
 

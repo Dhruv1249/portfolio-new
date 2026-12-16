@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { Mail, Moon, Sun } from "lucide-react";
 import { usePortfolio } from "@/context/PortfolioContext";
 
@@ -80,26 +81,37 @@ export function Navbar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`fixed top-0 left-0 right-0 z-50 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         isCapsule ? "pt-3 px-4" : "pt-0 px-0"
       }`}
     >
       <div
-        className={`relative mx-auto flex h-[54px] items-center justify-between transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative mx-auto flex h-[60px] sm:h-[54px] items-center justify-between transition-[max-width,border-radius,padding,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isCapsule
-            ? "max-w-[645px] rounded-full bg-[rgba(185,185,185,0.28)] px-6 shadow-[0_12px_40px_rgba(0,0,0,0.25)] backdrop-blur-[20px] border border-[var(--pill-border)]"
-            : "w-full px-6"
+            ? "max-w-[645px] rounded-full bg-[var(--capsule-bg)] px-4 sm:px-6 shadow-[0_12px_40px_rgba(0,0,0,0.22)] backdrop-blur-[20px] border border-[var(--pill-border)]"
+            : "w-full px-4 sm:px-6"
         } ${navTextClass}`}
       >
-        {/* Left: Menu / Close pill (Metalab exact 24px height pill) */}
+        {/* Left: Menu / Close pill with crisp text morph */}
         <button
           type="button"
           onClick={toggleMenu}
           aria-expanded={menuOpen}
           aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-          className={`flex h-6 items-center gap-1.5 rounded-full border px-4 text-[13px] font-normal leading-none tracking-[-0.01em] transition-all cursor-pointer ${pillSurfaceClass}`}
+          className={`flex h-8 sm:h-6 min-w-[74px] sm:min-w-[66px] items-center justify-center gap-1.5 rounded-full border px-4 text-[13px] font-normal leading-none tracking-[-0.01em] transition-all cursor-pointer ${pillSurfaceClass}`}
         >
-          <span>{menuOpen ? "Close" : "Menu"}</span>
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span
+              key={menuOpen ? "close" : "menu"}
+              initial={{ opacity: 0, scale: 0.88, filter: "blur(2px)" }}
+              animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+              exit={{ opacity: 0, scale: 0.88, filter: "blur(2px)" }}
+              transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              className="inline-block"
+            >
+              {menuOpen ? "Close" : "Menu"}
+            </motion.span>
+          </AnimatePresence>
         </button>
 
         {/* Center: Editorial wordmark absolutely centered */}
@@ -132,13 +144,24 @@ export function Navbar() {
             onClick={toggleTheme}
             aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
             title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-            className={`flex h-6 w-6 items-center justify-center rounded-full border cursor-pointer ${pillSurfaceClass}`}
+            className={`flex h-8 w-8 sm:h-6 sm:w-6 items-center justify-center rounded-full border cursor-pointer ${pillSurfaceClass}`}
           >
-            {theme === "dark" ? (
-              <Sun className="h-3 w-3" />
-            ) : (
-              <Moon className="h-3 w-3" />
-            )}
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.span
+                key={theme}
+                initial={{ opacity: 0, scale: 0.72, filter: "blur(2px)" }}
+                animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                exit={{ opacity: 0, scale: 0.72, filter: "blur(2px)" }}
+                transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
+                className="flex items-center justify-center"
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
+                )}
+              </motion.span>
+            </AnimatePresence>
           </button>
 
           <Link
@@ -146,9 +169,9 @@ export function Navbar() {
             onClick={() => setMenuOpen(false)}
             aria-label="Get in touch"
             title="Get in touch"
-            className={`flex h-6 w-6 items-center justify-center rounded-full border ${pillSurfaceClass}`}
+            className={`flex h-8 w-8 sm:h-6 sm:w-6 items-center justify-center rounded-full border ${pillSurfaceClass}`}
           >
-            <Mail className="h-3 w-3" />
+            <Mail className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
           </Link>
         </div>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { usePortfolio } from "@/context/PortfolioContext";
 import { Footer } from "@/components/Footer";
@@ -31,6 +32,7 @@ export default function ContactPage() {
     );
     window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`;
     setSent(true);
+    setTimeout(() => setSent(false), 3500);
   };
 
   return (
@@ -60,19 +62,34 @@ export default function ContactPage() {
                 <button
                   type="button"
                   onClick={copyEmail}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1 text-xs text-[var(--text-regular)] hover:text-[var(--fg)] cursor-pointer"
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 sm:px-3 sm:py-1 text-xs transition-all cursor-pointer ${
+                    copied
+                      ? "border-emerald-500/45 bg-emerald-500/10 text-emerald-400 scale-[1.03]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-regular)] hover:text-[var(--fg)]"
+                  }`}
                 >
-                  {copied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>Copy</span>
-                    </>
-                  )}
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={copied ? "copied" : "copy"}
+                      initial={{ opacity: 0, scale: 0.78, filter: "blur(3px)" }}
+                      animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                      exit={{ opacity: 0, scale: 0.78, filter: "blur(3px)" }}
+                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      {copied ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </motion.span>
+                  </AnimatePresence>
                 </button>
               </div>
 
@@ -81,7 +98,7 @@ export default function ContactPage() {
                   href={profile.github}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 hover:text-[var(--fg)]"
+                  className="inline-flex items-center gap-1 py-1.5 hover:text-[var(--fg)]"
                 >
                   <span>GitHub</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -90,7 +107,7 @@ export default function ContactPage() {
                   href={profile.linkedin}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 hover:text-[var(--fg)]"
+                  className="inline-flex items-center gap-1 py-1.5 hover:text-[var(--fg)]"
                 >
                   <span>LinkedIn</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -147,13 +164,34 @@ export default function ContactPage() {
                 />
               </div>
 
-              <button
+              <motion.button
                 type="submit"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#584dff] px-6 py-3.5 text-sm font-medium text-white transition-colors hover:bg-[#6a60ff] cursor-pointer"
+                animate={sent ? { scale: [1, 0.985, 1.015, 1] } : undefined}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-medium text-white transition-colors cursor-pointer ${
+                  sent
+                    ? "bg-emerald-600 hover:bg-emerald-500"
+                    : "bg-[#584dff] hover:bg-[#6a60ff]"
+                }`}
               >
-                <span>{sent ? "Opening email client..." : "Send message"}</span>
-                <ArrowUpRight className="h-4 w-4" />
-              </button>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={sent ? "sent" : "send"}
+                    initial={{ opacity: 0, scale: 0.85, filter: "blur(3px)" }}
+                    animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                    exit={{ opacity: 0, scale: 0.85, filter: "blur(3px)" }}
+                    transition={{ duration: 0.16 }}
+                    className="inline-flex items-center gap-2"
+                  >
+                    <span>{sent ? "Draft ready in email client" : "Send message"}</span>
+                    {sent ? (
+                      <Check className="h-4 w-4" />
+                    ) : (
+                      <ArrowUpRight className="h-4 w-4" />
+                    )}
+                  </motion.span>
+                </AnimatePresence>
+              </motion.button>
             </form>
           </div>
         </div>

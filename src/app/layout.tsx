@@ -60,6 +60,13 @@ export default async function RootLayout({
       className={`${displaySerif.variable} ${metricSerif.variable} ${uiSans.variable} ${techMono.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('portfolio-theme');document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="antialiased selection:bg-[#584dff] selection:text-white">
         <Suspense fallback={<div className="min-h-screen bg-[var(--bg)]" />}>
           <PortfolioProvider

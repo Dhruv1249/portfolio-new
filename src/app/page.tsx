@@ -7,7 +7,6 @@ import { ArrowRight } from "lucide-react";
 import { ProjectItem, usesRealScreenshot } from "@/data/portfolio";
 import { usePortfolio } from "@/context/PortfolioContext";
 import { Preloader } from "@/components/Preloader";
-import { ShaderBackdrop } from "@/components/ShaderBackdrop";
 import { ParticleSculpture } from "@/components/ParticleSculpture";
 import { ProjectMockup } from "@/components/ProjectMockup";
 
@@ -16,12 +15,14 @@ type HoverTarget = ProjectItem | "all-work" | null;
 function HoverPreviewCard({ project }: { project: ProjectItem }) {
   const isReal = usesRealScreenshot(project);
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-2xl border border-white/15 bg-black/80 shadow-2xl backdrop-blur-xl">
+    <div className="relative h-full w-full overflow-hidden rounded-2xl border border-white/15 bg-[#06060a]/90 shadow-2xl backdrop-blur-xl">
       <img
         src={project.imageSrc}
         alt={project.name}
-        className={`h-full w-full object-cover ${
-          isReal ? "object-top opacity-95" : "opacity-80"
+        className={`h-full w-full ${
+          isReal
+            ? "object-contain bg-[#06060a] p-2 pb-14 opacity-95"
+            : "object-cover opacity-80"
         }`}
       />
       {isReal ? (
@@ -57,12 +58,6 @@ export default function HomePage() {
       ? [0.42, 0.38, 1.0]
       : [0.345, 0.302, 1.0];
 
-  const shaderSecondary: [number, number, number] = activeProject
-    ? activeProject.shaderColors.secondary
-    : isAllWork
-      ? [0.05, 0.03, 0.14]
-      : [0.04, 0.02, 0.12];
-
   const shapeMode = activeProject
     ? activeProject.layoutVariant === "layoutType2"
       ? 1
@@ -92,13 +87,6 @@ export default function HomePage() {
         onMouseLeave={() => setActiveTarget(null)}
         className="relative min-h-screen lg:h-screen w-full overflow-x-hidden lg:overflow-hidden bg-[#030306] text-white select-none"
       >
-        {/* Subtle Retina WebGL Atmospheric Backdrop */}
-        <ShaderBackdrop
-          primaryColor={shaderPrimary}
-          secondaryColor={shaderSecondary}
-          className="opacity-35"
-        />
-
         {/* Igloo-Inspired 38,000-Particle 3D Sculpture */}
         <ParticleSculpture
           accentColor={shaderPrimary}
@@ -108,14 +96,14 @@ export default function HomePage() {
         />
 
         {/* 12-Column Viewport-Locked Stage */}
-        <div className="pointer-events-none relative z-10 mx-auto h-full max-w-[1600px] px-6 pt-24 pb-8 lg:pt-0 lg:pb-0">
+        <div className="pointer-events-none relative z-10 mx-auto flex min-h-screen lg:min-h-0 lg:block h-full max-w-[1600px] flex-col justify-between px-5 sm:px-6 pt-24 pb-8 lg:pt-0 lg:pb-0">
           {/* Left-Aligned Vertical Pill Stack */}
           <motion.nav
             aria-label="Featured projects"
             initial={{ opacity: 0, x: -8 }}
             animate={{ opacity: bootReady ? 1 : 0, x: bootReady ? 0 : -8 }}
             transition={{ duration: 0.6, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-auto relative z-30 mb-10 flex flex-row flex-wrap gap-1.5 lg:fixed lg:left-6 lg:top-1/2 lg:mb-0 lg:-translate-y-1/2 lg:flex-col lg:items-start lg:gap-1.5"
+            className="pointer-events-auto relative z-30 mb-8 flex flex-row flex-wrap gap-2 sm:gap-1.5 lg:fixed lg:left-6 lg:top-1/2 lg:mb-0 lg:-translate-y-1/2 lg:flex-col lg:items-start lg:gap-1.5"
           >
             {featuredProjects.map((project) => {
               const isSelected = activeProject?.slug === project.slug;
@@ -125,7 +113,7 @@ export default function HomePage() {
                   href={`/work/${project.slug}`}
                   onMouseEnter={() => setActiveTarget(project)}
                   onFocus={() => setActiveTarget(project)}
-                  className={`flex h-8 items-center whitespace-nowrap rounded-full px-4 text-[15px] font-normal tracking-[-0.01em] backdrop-blur-[14px] transition-all duration-300 ${
+                  className={`flex h-9 sm:h-8 items-center whitespace-nowrap rounded-full px-4 text-[14px] sm:text-[15px] font-normal tracking-[-0.01em] backdrop-blur-[14px] transition-all duration-300 ${
                     isSelected
                       ? "bg-white text-black shadow-[0_0_24px_rgba(255,255,255,0.28)]"
                       : "bg-[rgba(185,185,185,0.2)] text-white/95 hover:bg-white/30"
@@ -140,7 +128,7 @@ export default function HomePage() {
               href="/work"
               onMouseEnter={() => setActiveTarget("all-work")}
               onFocus={() => setActiveTarget("all-work")}
-              className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[15px] font-normal tracking-[-0.01em] backdrop-blur-[14px] transition-all duration-300 ${
+              className={`flex h-9 sm:h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[14px] sm:text-[15px] font-normal tracking-[-0.01em] backdrop-blur-[14px] transition-all duration-300 ${
                 isAllWork
                   ? "bg-white text-black shadow-[0_0_24px_rgba(255,255,255,0.28)]"
                   : "bg-[rgba(185,185,185,0.2)] text-white/95 hover:bg-white/30"
@@ -163,15 +151,32 @@ export default function HomePage() {
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                 className="relative h-full w-full lg:grid lg:grid-cols-12 lg:gap-6"
               >
-                <p className="max-w-[260px] text-[16px] leading-[1.4] tracking-[-0.01em] text-[#cac5ca] lg:absolute lg:top-[25vh] lg:left-[58.333%]">
+                <p className="max-w-[260px] text-[16px] leading-[1.4] tracking-[-0.01em] text-[#cac5ca] [text-shadow:0_2px_18px_rgba(0,0,0,0.9)] lg:absolute lg:top-[25vh] lg:left-[58.333%]">
                   {profile.heroSubline}
                 </p>
 
-                <div className="mt-16 lg:mt-0 lg:col-start-5 lg:col-span-8 lg:self-end lg:pb-[16vh]">
-                  <h1 className="font-editorial text-6xl sm:text-7xl lg:text-[88px] font-light leading-[1.0] tracking-[-0.02em] text-white">
+                <div className="mt-10 sm:mt-16 lg:mt-0 lg:col-start-5 lg:col-span-8 lg:self-end lg:pb-[16vh]">
+                  <h1 className="font-editorial text-[54px] sm:text-7xl lg:text-[88px] font-light leading-[1.0] tracking-[-0.02em] text-white [text-shadow:0_4px_24px_rgba(0,0,0,0.85)]">
                     <span className="block">{profile.heroLine1}</span>
                     <span className="block lg:ml-[200px]">{profile.heroLine2}</span>
                   </h1>
+                </div>
+
+                {/* Compact Mobile Exploration Strip */}
+                <div className="pointer-events-auto mt-10 flex items-center justify-between gap-3 border-t border-white/15 pt-4 lg:hidden">
+                  <Link
+                    href="/work"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 text-xs text-white backdrop-blur-md transition-colors hover:bg-white hover:text-black"
+                  >
+                    <span>Explore {projects.length} projects</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                  <Link
+                    href="/capabilities"
+                    className="inline-flex h-9 items-center rounded-full border border-white/15 bg-black/40 px-4 text-xs text-white/80 backdrop-blur-md transition-colors hover:text-white"
+                  >
+                    Capabilities
+                  </Link>
                 </div>
 
                 <p className="hidden lg:block fixed bottom-6 right-6 font-mono-tech text-[11px] uppercase tracking-widest text-white/40">
@@ -200,7 +205,7 @@ export default function HomePage() {
                 </div>
 
                 <div className="pointer-events-auto mt-8 lg:mt-0 lg:col-start-8 lg:col-span-5">
-                  <div className="grid grid-cols-3 gap-2 rounded-2xl border border-white/15 bg-black/55 p-4 backdrop-blur-2xl">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-2xl border border-white/15 bg-black/55 p-4 backdrop-blur-2xl">
                     {projects.map((p) => (
                       <Link
                         key={p.slug}

@@ -2,9 +2,10 @@
 
 import React from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { usePortfolio } from "@/context/PortfolioContext";
-import { ScrollFadeText } from "@/components/ScrollReveal";
+import { MaskedReveal, ScrollFadeText, ScrollHairline } from "@/components/ScrollReveal";
 import { Footer } from "@/components/Footer";
 
 export default function AboutPage() {
@@ -12,21 +13,31 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen bg-transparent text-[var(--fg)]">
       <main className="mx-auto max-w-[1520px] px-5 pt-32 pb-24 md:px-10 md:pt-40">
-        {/* Hero */}
-        <div className="max-w-4xl">
+        {/* Hero with Subtle Rise & Two-Tone Editorial Display */}
+        <motion.div
+          initial={{ y: 14 }}
+          animate={{ y: 0 }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          className="max-w-4xl"
+        >
           <p className="mb-4 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
-            About · {profile.location}
+            [ About · {profile.location} ]
           </p>
-          <h1 className="font-editorial text-5xl sm:text-7xl md:text-8xl font-light leading-[0.95]">
-            Engineer across kernels, clusters, and human interfaces
+          <h1 className="font-editorial text-5xl sm:text-7xl md:text-8xl font-light leading-[0.98]">
+            Engineer across kernels, clusters,{" "}
+            <span className="text-[var(--text-subtle)]">
+              and human interfaces
+            </span>
           </h1>
           <p className="mt-8 text-xl md:text-2xl leading-relaxed text-[var(--text-regular)]">
             I&apos;m {profile.name}, a Computer Science undergraduate at {profile.education.institution} ({profile.education.period}, CGPA {profile.education.cgpa}). I enjoy going all the way down the stack—from x86_64 assembly and Rust memory allocators to Kubernetes operators, multi-model AI pipelines, and thoughtful web products.
           </p>
-        </div>
+        </motion.div>
+
+        <ScrollHairline className="mt-24" />
 
         {/* Experience */}
-        <ScrollFadeText className="mt-24 border-t border-[var(--border-subtle)] pt-12">
+        <ScrollFadeText className="pt-12">
           <p className="mb-8 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
             Experience
           </p>
@@ -48,7 +59,7 @@ export default function AboutPage() {
                     href={exp.liveUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-3 inline-flex items-center gap-1 text-xs text-[#584dff] hover:underline"
+                    className="mt-2 inline-flex items-center gap-1 py-1.5 text-xs text-[#584dff] hover:underline"
                   >
                     <span>Visit live deployment</span>
                     <ArrowUpRight className="h-3.5 w-3.5" />
@@ -72,16 +83,20 @@ export default function AboutPage() {
         </ScrollFadeText>
 
         {/* Honors & Certifications */}
-        <ScrollFadeText className="mt-20 border-t border-[var(--border-subtle)] pt-12">
-          <p className="mb-8 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
-            Honors &amp; Certifications
-          </p>
+        <ScrollHairline className="mt-20" />
+        <div className="pt-12">
+          <ScrollFadeText>
+            <p className="mb-8 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
+              Honors &amp; Certifications
+            </p>
+          </ScrollFadeText>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {profile.honors.map((honor) => (
-              <div
+              <MaskedReveal
                 key={honor.title}
-                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-6"
+                className="relative rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg)]/68 p-6 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.42)] backdrop-blur-xl"
               >
+                <span className="pointer-events-none absolute top-3.5 right-3.5 h-1.5 w-1.5 bg-[var(--text-subtle)]/45" />
                 <span className="font-mono-tech text-xs text-[#584dff]">
                   {honor.date}
                 </span>
@@ -91,17 +106,18 @@ export default function AboutPage() {
                 <p className="mt-2 text-sm leading-relaxed text-[var(--text-regular)]">
                   {honor.detail}
                 </p>
-              </div>
+              </MaskedReveal>
             ))}
           </div>
-        </ScrollFadeText>
+        </div>
 
         {/* Open Source Contributions */}
-        <ScrollFadeText className="mt-20 border-t border-[var(--border-subtle)] pt-12">
+        <ScrollHairline className="mt-20" />
+        <ScrollFadeText className="pt-12">
           <p className="mb-8 font-mono-tech text-xs uppercase tracking-widest text-[var(--text-subtle)]">
             Open Source Contributions
           </p>
-          <div className="divide-y divide-[var(--border-subtle)]">
+          <div className="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg)]/55 px-6 backdrop-blur-lg shadow-[0_20px_50px_-15px_rgba(0,0,0,0.35)]">
             {profile.openSource.map((oss) => (
               <div
                 key={oss.repo}
@@ -126,7 +142,7 @@ export default function AboutPage() {
         <div className="mt-16">
           <Link
             href="/work"
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-5 py-2.5 text-xs font-medium hover:border-[#584dff] hover:bg-[#584dff] hover:text-white transition-colors"
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-5 py-3 sm:py-2.5 text-xs font-medium hover:border-[#584dff] hover:bg-[#584dff] hover:text-white transition-colors"
           >
             <span>Browse all projects</span>
             <ArrowUpRight className="h-4 w-4" />
