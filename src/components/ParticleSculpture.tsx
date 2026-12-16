@@ -647,7 +647,7 @@ export function ParticleSculpture({
       pointer.vy *= 0.72;
 
       const mouseSpeed = Math.hypot(pointer.vx, pointer.vy);
-      const hitRadius = 0.34;
+      const hitRadius = 0.17;
       const hitRadiusSq = hitRadius * hitRadius;
       const invAspectFov = fovScale / aspect;
 

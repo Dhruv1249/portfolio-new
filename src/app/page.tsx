@@ -7,6 +7,7 @@ import { ArrowRight } from "lucide-react";
 import { ProjectItem, usesRealScreenshot } from "@/data/portfolio";
 import { usePortfolio } from "@/context/PortfolioContext";
 import { Preloader } from "@/components/Preloader";
+import { ShaderBackdrop } from "@/components/ShaderBackdrop";
 import { ParticleSculpture } from "@/components/ParticleSculpture";
 import { ProjectMockup } from "@/components/ProjectMockup";
 
@@ -58,6 +59,12 @@ export default function HomePage() {
       ? [0.42, 0.38, 1.0]
       : [0.345, 0.302, 1.0];
 
+  const shaderSecondary: [number, number, number] = activeProject
+    ? activeProject.shaderColors.secondary
+    : isAllWork
+      ? [0.05, 0.03, 0.14]
+      : [0.04, 0.02, 0.12];
+
   const shapeMode = activeProject
     ? activeProject.layoutVariant === "layoutType2"
       ? 1
@@ -87,6 +94,14 @@ export default function HomePage() {
         onMouseLeave={() => setActiveTarget(null)}
         className="relative min-h-screen lg:h-screen w-full overflow-x-hidden lg:overflow-hidden bg-[#030306] text-white select-none"
       >
+        {/* Subtle Retina WebGL Atmospheric Backdrop */}
+        <ShaderBackdrop
+          primaryColor={shaderPrimary}
+          secondaryColor={shaderSecondary}
+          smoothTransition
+          className="opacity-35"
+        />
+
         {/* Igloo-Inspired 38,000-Particle 3D Sculpture */}
         <ParticleSculpture
           accentColor={shaderPrimary}
