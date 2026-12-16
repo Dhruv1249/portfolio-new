@@ -137,31 +137,43 @@ float sdSeg(vec2 p, vec2 a, vec2 b) {
   return length(pa - ba * h);
 }
 
+// Precision 45-degree chamfered stone plateau (crisp flat bevel, zero balloon dome)
 float reliefProfile(float d, float width, float height) {
   float t = clamp(-d / max(width, 1e-4), 0.0, 1.0);
-  float dome = sqrt(t * (2.0 - t));
-  float ridge = smoothstep(0.0, 1.0, t);
-  return mix(ridge, dome, 0.55) * height;
+  float crisp = smoothstep(0.0, 0.85, t);
+  float chamfer = min(1.0, t * 1.48);
+  return mix(crisp, chamfer, 0.68) * height;
 }
 
+// Crisp machined gable/chamfer ridge (knife-clean crest instead of blurry Gaussian halo)
 float ridgeBand(float d, float halfThick, float height) {
-  return exp(-pow(d / max(halfThick, 1e-4), 2.0)) * height;
+  float ad = abs(d);
+  float w = max(halfThick * 0.82, 1e-4);
+  float crest = w * 0.24;
+  float slope = clamp(1.0 - max(0.0, ad - crest) / max(w - crest, 1e-4), 0.0, 1.0);
+  return smoothstep(0.0, 1.0, slope) * height;
+}
+
+// Sharp V-grooved architectural incision for hairline engravings & louvers
+float grooveRib(float phase, float sharpness) {
+  float tri = 1.0 - abs(fract(phase) * 2.0 - 1.0);
+  return pow(clamp(tri, 0.0, 1.0), sharpness);
 }
 
 float curvedBlade(vec2 p, vec2 origin, float angle, float len, float bow, float halfW, float ribs, float height) {
   vec2 q = rot2(p - origin, -angle);
   float u = clamp(q.x / max(len, 1e-4), 0.0, 1.0);
   float bendY = q.y - bow * sin(u * 3.14159) - 0.10 * (u * u - u) * len;
-  float envelope = pow(sin(pow(u, 0.62) * 3.14159), 1.32);
-  float w = halfW * (0.04 + 0.96 * envelope);
+  float envelope = pow(sin(pow(u, 0.62) * 3.14159), 1.45);
+  float w = halfW * 0.78 * (0.04 + 0.96 * envelope);
 
   float dAlong = max(0.0, max(-q.x, q.x - len));
-  float dist = length(vec2(dAlong, max(0.0, abs(bendY) - w * 0.14))) - w * 0.86;
+  float dist = length(vec2(dAlong, max(0.0, abs(bendY) - w * 0.12))) - w * 0.84;
 
-  float base = reliefProfile(dist, w * 0.88, height);
+  float base = reliefProfile(dist, w * 0.72, height);
   float normY = bendY / max(w, 0.008);
-  float spine = exp(-normY * normY * 18.0) * 0.26 * height * envelope * smoothstep(-0.01, 0.015, -dist);
-  float fluting = 0.09 * cos(bendY * ribs + u * 9.0) * smoothstep(0.08, 0.55, base / max(height, 1e-4));
+  float spine = clamp(1.0 - abs(normY) * 2.4, 0.0, 1.0) * 0.28 * height * envelope * smoothstep(-0.008, 0.012, -dist);
+  float fluting = 0.08 * cos(bendY * ribs + u * 9.0) * smoothstep(0.08, 0.55, base / max(height, 1e-4));
   return max(0.0, base * (1.0 + fluting) + spine);
 }
 
@@ -179,33 +191,30 @@ vec2 uvToDoc(vec2 uvCoord, float aspect) {
 // MAIN SITE SURFACES (0..4)
 // ===========================================================================
 
-// 0. MENU: Monumental Obsidian Portal Halo & Fluted Sanctuary Ribbons
+// 0. MENU: Precision Architectural Fluted Vault & Crisp Astrolabe Hairlines framing the Portal
 float variantMenu(vec2 doc, float aspect) {
-  // Centered around the floating miniature page preview (12vh..40vh -> center y ~ 0.27)
   vec2 portalC = doc - vec2(0.0, 0.27);
   float r = length(portalC);
-  float a = atan(portalC.y, portalC.x);
 
   float h = 0.0;
-  // Concentric stepped basalt gateway arches cradling the miniature page card
-  h = max(h, ridgeBand(r - 0.30, 0.024, 0.92));
-  h = max(h, ridgeBand(r - 0.45, 0.020, 0.78));
-  h = max(h, ridgeBand(r - 0.64, 0.026, 0.88));
-  h = max(h, ridgeBand(r - 0.86, 0.022, 0.68));
+  // Crisp hairline beveled portal rings cradling the miniature page card
+  h = max(h, ridgeBand(r - 0.29, 0.011, 0.92));
+  h = max(h, ridgeBand(r - 0.37, 0.008, 0.72));
+  h = max(h, ridgeBand(r - 0.52, 0.012, 0.86));
+  h = max(h, ridgeBand(r - 0.74, 0.010, 0.76));
+  h = max(h, ridgeBand(r - 0.98, 0.012, 0.62));
 
-  // Precision radial astrolabe facets around the outer portal sanctuary
-  float compass = smoothstep(0.58, 0.96, cos(12.0 * a)) * smoothstep(0.32, 0.46, r) * smoothstep(0.88, 0.66, r) * 0.56;
-  h = max(h, compass);
+  // Crisp 45-degree architectural fluted louver pleats flanking the left nav & right milestone zones
+  vec2 wingL = rot2(doc - vec2(-aspect * 0.26, 0.66), -0.58);
+  float fanL = grooveRib(wingL.y * 14.0 + 0.35 * sin(wingL.x * 3.0), 1.35) * smoothstep(0.55, 0.12, abs(wingL.x)) * smoothstep(0.42, 0.08, abs(wingL.y)) * 0.78;
 
-  // Sweeping symmetrical obsidian wing-blades extending across left nav & right cards
-  h = max(h, curvedBlade(doc, vec2(-aspect * 0.46, 0.76), -0.46, 0.95,  0.14, 0.088, 62.0, 0.94));
-  h = max(h, curvedBlade(doc, vec2(-aspect * 0.44, 0.56), -0.18, 0.82,  0.10, 0.074, 68.0, 0.82));
-  h = max(h, curvedBlade(doc, vec2( aspect * 0.46, 0.22),  2.68, 0.95,  0.14, 0.088, 62.0, 0.94));
-  h = max(h, curvedBlade(doc, vec2( aspect * 0.44, 0.42),  2.96, 0.82,  0.10, 0.074, 68.0, 0.82));
+  vec2 wingR = rot2(doc - vec2(aspect * 0.28, 0.60), 0.58);
+  float fanR = grooveRib(wingR.y * 14.0 + 0.35 * sin(wingR.x * 3.0), 1.35) * smoothstep(0.55, 0.12, abs(wingR.x)) * smoothstep(0.42, 0.08, abs(wingR.y)) * 0.78;
 
-  // Terraced architectural contour waves across the lower floor
-  float dune = pow(max(0.0, sin(doc.x * 3.1 + cos(doc.y * 4.2) * 0.75)), 2.4) * smoothstep(0.35, 1.0, doc.y) * 0.42;
-  return max(h, dune);
+  // Crisp subtle origami diagonal crease blades along lower corners
+  h = max(h, curvedBlade(doc, vec2(-aspect * 0.44, 0.84), -0.38, 0.76,  0.09, 0.056, 78.0, 0.82));
+  h = max(h, curvedBlade(doc, vec2( aspect * 0.44, 0.82), -2.76, 0.76, -0.09, 0.056, 78.0, 0.82));
+  return max(h, max(fanL, fanR));
 }
 
 // 1. /work: Stepped Architectural Hex Monoliths & Sweeping Turbine Fins
@@ -232,33 +241,31 @@ float variantWork(vec2 doc, float aspect) {
   return max(h, wave);
 }
 
-// 2. /capabilities: Precision Architectural Astrolabe Gears, Chisel Colonnades & Craft Ribbons
+// 2. /capabilities: Sharp Machined Architectural Louvres, Chamfered Chevron Monoliths & Vernier Hairlines
 float variantCapabilities(vec2 doc, float aspect) {
   float bandPeriod = 1.24;
   float bandIdx = floor(doc.y / bandPeriod);
   float localY = mod(doc.y, bandPeriod) - bandPeriod * 0.5;
   float env = bandMask(localY, bandPeriod);
   float side = mod(bandIdx, 2.0) < 0.5 ? 1.0 : -1.0;
-  vec2 q = vec2(doc.x - side * aspect * 0.28, localY);
+  vec2 q = vec2(doc.x - side * aspect * 0.30, localY);
 
+  // Fine architectural CNC diagonal louvers inside diamond monolith window
+  vec2 rq = rot2(q, side * 0.62);
+  float hexBound = sdHex(rot2(q, side * 0.25), 0.36);
+  float louvers = grooveRib(rq.x * 18.0, 1.35) * smoothstep(0.04, -0.06, hexBound) * 0.82;
+  float hexBevel = ridgeBand(abs(hexBound + 0.01), 0.011, 0.90);
+
+  // Precision hairline Vernier calibration circles
   float r = length(q);
-  float a = atan(q.y, q.x);
+  float vernier1 = ridgeBand(r - 0.22, 0.009, 0.78);
+  float vernier2 = ridgeBand(r - 0.44, 0.011, 0.84);
+  float vernierTicks = grooveRib(atan(q.y, q.x) * (24.0 / 6.2831853), 2.2) * smoothstep(0.45, 0.43, r) * smoothstep(0.37, 0.40, r) * 0.55;
 
-  // Precision milled chronometer escapement wheel + Vernier involute ribs
-  float outerBevel = ridgeBand(r - 0.42, 0.024, 0.90);
-  float innerBevel = ridgeBand(r - 0.24, 0.020, 0.84);
-  float gearTeeth  = smoothstep(0.35, 0.92, cos(16.0 * a + side * 0.35)) * smoothstep(0.49, 0.41, r) * smoothstep(0.35, 0.40, r) * 0.72;
-  float jewelHub   = reliefProfile(r - 0.11, 0.09, 0.98);
-  float caliper1   = curvedBlade(q, vec2(-side * 0.14, -0.26), side > 0.0 ? 0.52 : 2.62, 0.74,  side * 0.12, 0.068, 60.0, 0.90);
-  float caliper2   = curvedBlade(q, vec2( side * 0.10,  0.22), side > 0.0 ? -2.42 : -0.72, 0.66, -side * 0.10, 0.062, 66.0, 0.82);
-
-  float seal = max(max(outerBevel, innerBevel), max(gearTeeth, jewelHub));
-  float craft = max(seal, max(caliper1, caliper2)) * env;
-
-  // Dual vertical fluted craft spline sweeping cleanly down the page
-  float splineL = ridgeBand(doc.x + aspect * 0.30 - 0.07 * sin(doc.y * 2.6), 0.018, 0.42);
-  float splineR = ridgeBand(doc.x - aspect * 0.30 + 0.07 * cos(doc.y * 2.6), 0.018, 0.42);
-  return max(craft, max(splineL, splineR));
+  float monolith = max(max(louvers, hexBevel), max(vernier1, max(vernier2, vernierTicks))) * env;
+  float spineL = ridgeBand(doc.x + aspect * 0.33 - 0.05 * sin(doc.y * 2.4), 0.011, 0.36);
+  float spineR = ridgeBand(doc.x - aspect * 0.33 + 0.05 * cos(doc.y * 2.4), 0.011, 0.36);
+  return max(monolith, max(spineL, spineR));
 }
 
 // 3. /about: Seamless Chambered Nautilus Fossils & 5-Petal Botanical Calyxes
@@ -309,18 +316,21 @@ float variantContact(vec2 doc, float aspect) {
 // PROJECT STORY WORLDS (5..14)
 // ===========================================================================
 
-// 5. kernel-r: Ring 0->3 Protection Spheres, EEVDF Balanced Tree & Silicon Die Buses
+// 5. kernel-r: Crisp Stepped Silicon Wafer Die, Machined Ring 0->3 Frames & EEVDF Tree Bus
 float storyKernel(vec2 doc, float aspect) {
   float h = 0.0;
-  // Concentric Ring 0 -> Ring 3 privilege architecture anchored right of title/intro
-  vec2 c = doc - vec2(aspect * 0.24, 0.42);
+  // Crisp chamfered Ring 0->3 protection hex frames & rectilinear silicon die (zero soft sphere!)
+  vec2 c = doc - vec2(aspect * 0.26, 0.40);
+  float dieCore = reliefProfile(sdBox(rot2(c, 0.7854), vec2(0.09, 0.09)), 0.035, 0.94);
+  float ring0   = ridgeBand(sdHex(c, 0.19), 0.011, 0.88);
+  float ring1   = ridgeBand(sdHex(rot2(c, 0.5236), 0.31), 0.010, 0.78);
+  float ring3   = ridgeBand(sdHex(c, 0.46), 0.012, 0.92);
+  // Crisp radial bus pins etched into die perimeter
   float r = length(c);
-  h = max(h, reliefProfile(r - 0.11, 0.10, 0.95));
-  h = max(h, ridgeBand(r - 0.23, 0.022, 0.88)); // Ring 0
-  h = max(h, ridgeBand(r - 0.36, 0.018, 0.76)); // Ring 1/2
-  h = max(h, ridgeBand(r - 0.50, 0.024, 0.90)); // Ring 3 Isolation Boundary
+  float busPins = grooveRib(atan(c.y, c.x) * (20.0 / 6.2831853), 2.4) * smoothstep(0.48, 0.44, r) * smoothstep(0.18, 0.22, r) * 0.46;
+  h = max(max(dieCore, ring0), max(max(ring1, ring3), busPins));
 
-  // Slab + Buddy Memory Grid tiles down scroll band
+  // Stepped RB-tree bifurcation & rectilinear page-table frames down scroll bands
   float bandPeriod = 1.20;
   float bandIdx = floor(doc.y / bandPeriod);
   float localY = mod(doc.y, bandPeriod) - bandPeriod * 0.5;
@@ -328,19 +338,17 @@ float storyKernel(vec2 doc, float aspect) {
   float side = mod(bandIdx, 2.0) < 0.5 ? -1.0 : 1.0;
   vec2 b = vec2(doc.x - side * aspect * 0.28, localY);
 
-  // Red-Black Tree bifurcation branches (Y-forks!)
-  float trunk = ridgeBand(sdSeg(b, vec2(0.0, -0.30), vec2(0.0, -0.02)), 0.020, 0.82);
-  float forkL = ridgeBand(sdSeg(b, vec2(0.0, -0.02), vec2(-0.22, 0.22)), 0.018, 0.78);
-  float forkR = ridgeBand(sdSeg(b, vec2(0.0, -0.02), vec2( 0.22, 0.22)), 0.018, 0.78);
-  float subL1 = ridgeBand(sdSeg(b, vec2(-0.22, 0.22), vec2(-0.34, 0.38)), 0.014, 0.65);
-  float subL2 = ridgeBand(sdSeg(b, vec2(-0.22, 0.22), vec2(-0.10, 0.38)), 0.014, 0.65);
-  float node0 = reliefProfile(length(b - vec2(0.0, -0.02)) - 0.06, 0.05, 0.94);
-  float nodeL = reliefProfile(length(b - vec2(-0.22, 0.22)) - 0.045, 0.04, 0.86);
-  float nodeR = reliefProfile(length(b - vec2( 0.22, 0.22)) - 0.045, 0.04, 0.86);
+  float trunk = ridgeBand(sdSeg(b, vec2(0.0, -0.32), vec2(0.0, -0.02)), 0.010, 0.84);
+  float forkL = ridgeBand(sdSeg(b, vec2(0.0, -0.02), vec2(-0.22, 0.20)), 0.010, 0.80);
+  float forkR = ridgeBand(sdSeg(b, vec2(0.0, -0.02), vec2( 0.22, 0.20)), 0.010, 0.80);
+  float subL1 = ridgeBand(sdSeg(b, vec2(-0.22, 0.20), vec2(-0.34, 0.38)), 0.008, 0.68);
+  float subL2 = ridgeBand(sdSeg(b, vec2(-0.22, 0.20), vec2(-0.10, 0.38)), 0.008, 0.68);
+  float node0 = reliefProfile(sdBox(rot2(b - vec2(0.0, -0.02), 0.7854), vec2(0.045, 0.045)), 0.025, 0.94);
+  float nodeL = reliefProfile(sdBox(rot2(b - vec2(-0.22, 0.20), 0.7854), vec2(0.036, 0.036)), 0.020, 0.86);
+  float nodeR = reliefProfile(sdBox(rot2(b - vec2( 0.22, 0.20), 0.7854), vec2(0.036, 0.036)), 0.020, 0.86);
   float tree = max(max(trunk, max(forkL, forkR)), max(max(subL1, subL2), max(node0, max(nodeL, nodeR)))) * env;
 
-  // Vertical PCI/APIC bus trace down center-right
-  float bus = ridgeBand(doc.x - aspect * 0.24 - 0.04 * sin(doc.y * 4.0), 0.016, 0.36);
+  float bus = ridgeBand(doc.x - aspect * 0.26 - 0.035 * sin(doc.y * 4.0), 0.010, 0.34);
   return max(h, max(tree, bus));
 }
 
@@ -662,7 +670,7 @@ void main() {
   float mask = evalDocMask(v_uv, aspect);
   float H = evalDocHeight(v_uv, mask, aspect);
 
-  vec2 eps = vec2(1.55 / max(u_resolution.y, 1.0), 0.0);
+  vec2 eps = vec2(0.55 / max(u_resolution.y, 1.0), 0.0);
   float epsX = eps.x / aspect;
 
   float mR = evalDocMask(v_uv + vec2(epsX, 0.0), aspect);
@@ -675,66 +683,66 @@ void main() {
   float hU = evalDocHeight(v_uv + vec2(0.0, eps.x), mU, aspect);
   float hD = evalDocHeight(v_uv - vec2(0.0, eps.x), mD, aspect);
 
-  float reliefStrength = mix(17.5, 15.0, u_subtle);
+  float reliefStrength = mix(15.5, 13.5, u_subtle);
   vec3 N = normalize(vec3((hL - hR) * reliefStrength, (hD - hU) * reliefStrength, 1.0));
 
-  // 4-step heightfield cast shadow
+  // Tight 4-step heightfield cast shadow hugging bevel walls cleanly
   vec2 lightStep = normalize(vec2(-0.66, 0.75)) / aspectVec;
   float shadow = 1.0;
   for (int i = 1; i <= 4; i++) {
-    float dist = float(i) * 0.0095;
+    float dist = float(i) * 0.0055;
     vec2 suv = v_uv + lightStep * dist;
     float sM = evalDocMask(suv, aspect);
     float sH = evalDocHeight(suv, sM, aspect);
-    float occ = clamp((sH - H - float(i) * 0.036) * 4.2, 0.0, 1.0);
-    shadow = min(shadow, 1.0 - occ * mix(0.84, 0.76, u_subtle));
+    float occ = clamp((sH - H - float(i) * 0.028) * 4.8, 0.0, 1.0);
+    shadow = min(shadow, 1.0 - occ * mix(0.86, 0.78, u_subtle));
   }
 
   float avgNeighbor = (hR + hL + hU + hD) * 0.25;
-  float creviceAO = clamp(1.0 - max(0.0, avgNeighbor - H) * 2.6, 0.44, 1.0);
-  float wallContact = smoothstep(0.0, 0.07, H);
-  float ao = mix(1.0, creviceAO, 0.84) * (0.90 + 0.10 * wallContact);
+  float creviceAO = clamp(1.0 - max(0.0, avgNeighbor - H) * 3.0, 0.42, 1.0);
+  float wallContact = smoothstep(0.0, 0.05, H);
+  float ao = mix(1.0, creviceAO, 0.86) * (0.90 + 0.10 * wallContact);
 
-  // 1:1 Document-pinned normal map perturbation
+  // Fine honed mineral normal grain (3.8x finer scale so silhouettes stay razor-crisp)
   vec2 doc = uvToDoc(v_uv, aspect);
-  vec3 mapN = texture2D(u_normalMap, doc * 1.15).xyz * 2.0 - 1.0;
-  N = normalize(N + vec3(mapN.xy * mix(0.28, 0.22, u_subtle), 0.0));
+  vec3 mapN = texture2D(u_normalMap, doc * 3.8).xyz * 2.0 - 1.0;
+  N = normalize(N + vec3(mapN.xy * mix(0.11, 0.08, u_subtle), 0.0));
 
-  float cloudGrain = fbm(doc * 3.8);
-  float stonePits = vnoise(doc * 95.0);
-  float plasterGrain = (cloudGrain - 0.5) * 0.048 + (stonePits - 0.5) * 0.018;
+  float cloudGrain = fbm(doc * 6.5);
+  float stonePits = vnoise(doc * 140.0);
+  float plasterGrain = (cloudGrain - 0.5) * 0.028 + (stonePits - 0.5) * 0.014;
 
-  // Fixed studio gallery lighting (steady, calm, zero cursor shift)
-  vec3 keyDir  = normalize(vec3(-0.64, 0.72, 0.62));
-  vec3 fillDir = normalize(vec3( 0.75, -0.45, 0.52));
+  // Crisp studio raking light
+  vec3 keyDir  = normalize(vec3(-0.64, 0.72, 0.58));
+  vec3 fillDir = normalize(vec3( 0.75, -0.45, 0.50));
   vec3 viewDir = vec3(0.0, 0.0, 1.0);
 
   float diff = max(dot(N, keyDir), 0.0);
   float fill = max(dot(N, fillDir), 0.0);
-  float rim  = pow(clamp(1.0 - dot(N, viewDir), 0.0, 1.0), 1.55) * smoothstep(0.02, 0.28, H);
-  float spec = pow(max(dot(reflect(-keyDir, N), viewDir), 0.0), 14.0);
+  float rim  = pow(clamp(1.0 - dot(N, viewDir), 0.0, 1.0), 1.85) * smoothstep(0.02, 0.26, H);
+  float spec = pow(max(dot(reflect(-keyDir, N), viewDir), 0.0), 26.0);
 
-  // DARK MODE: High-contrast brushed slate basalt + glowing project Fresnel rim
-  vec3 darkBase = vec3(0.024, 0.026, 0.036);
-  vec3 darkMid  = vec3(0.165, 0.175, 0.245);
-  vec3 darkHi   = vec3(0.390, 0.415, 0.560);
+  // DARK MODE: Honed Obsidian & Architectural Basalt (restrained accent edge, zero neon AI glow)
+  vec3 darkBase = vec3(0.018, 0.020, 0.026);
+  vec3 darkMid  = vec3(0.125, 0.132, 0.162);
+  vec3 darkHi   = vec3(0.340, 0.355, 0.425);
 
-  float darkShade = (0.28 + 0.72 * diff) * mix(shadow, 1.0, 0.20);
+  float darkShade = (0.24 + 0.76 * diff) * mix(shadow, 1.0, 0.16);
   vec3 darkCol = mix(darkBase, darkMid, clamp(darkShade, 0.0, 1.0)) * ao;
-  darkCol += (darkHi - darkMid) * pow(diff, 1.7) * shadow * smoothstep(0.02, 0.34, H);
-  darkCol += vec3(0.45, 0.50, 0.75) * spec * 0.34 * shadow;
-  darkCol += u_accent * (rim * 0.78 + fill * 0.12 * smoothstep(0.04, 0.35, H));
-  darkCol += vec3(plasterGrain * 0.60);
+  darkCol += (darkHi - darkMid) * pow(diff, 2.2) * shadow * smoothstep(0.015, 0.26, H);
+  darkCol += vec3(0.58, 0.62, 0.76) * spec * 0.24 * shadow;
+  darkCol += u_accent * (rim * 0.28 + fill * 0.06 * smoothstep(0.03, 0.30, H));
+  darkCol += vec3(plasterGrain * 0.45);
 
-  // LIGHT MODE: Museum limestone gallery plaster
-  vec3 lightShadow = mix(vec3(0.625, 0.632, 0.655), vec3(0.680, 0.688, 0.712), u_subtle);
-  vec3 lightWall   = mix(vec3(0.888, 0.892, 0.902), vec3(0.916, 0.920, 0.928), u_subtle);
-  vec3 lightPeak   = vec3(0.985, 0.986, 0.992);
+  // LIGHT MODE: Crisp Honed Gallery Limestone
+  vec3 lightShadow = mix(vec3(0.640, 0.646, 0.668), vec3(0.700, 0.706, 0.726), u_subtle);
+  vec3 lightWall   = mix(vec3(0.892, 0.896, 0.906), vec3(0.920, 0.924, 0.932), u_subtle);
+  vec3 lightPeak   = vec3(0.986, 0.988, 0.994);
 
-  float lightShade = clamp(0.34 + 0.66 * diff, 0.0, 1.0) * mix(0.54, 1.0, shadow);
-  vec3 lightCol = mix(lightShadow, lightWall, smoothstep(0.18, 0.70, lightShade)) * ao;
-  lightCol = mix(lightCol, lightPeak, smoothstep(0.56, 0.95, diff * shadow) * smoothstep(0.02, 0.30, H));
-  lightCol += vec3(plasterGrain * 0.85);
+  float lightShade = clamp(0.34 + 0.66 * diff, 0.0, 1.0) * mix(0.52, 1.0, shadow);
+  vec3 lightCol = mix(lightShadow, lightWall, smoothstep(0.18, 0.72, lightShade)) * ao;
+  lightCol = mix(lightCol, lightPeak, smoothstep(0.58, 0.96, diff * shadow) * smoothstep(0.02, 0.28, H));
+  lightCol += vec3(plasterGrain * 0.65);
 
   vec3 col = mix(darkCol, lightCol, u_isLight);
 

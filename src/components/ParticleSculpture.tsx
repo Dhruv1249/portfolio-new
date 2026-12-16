@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from "react";
 
 interface ParticleSculptureProps {
   accentColor?: [number, number, number];
-  shapeMode?: number; // 0 = Faceted Core + Gyro Astrolabe, 1 = Fluted (3,7) Braided Lattice, 2 = Twisted Brutalist Spire
+  shapeMode?: number; // 0 = Faceted Core + Chamfered Astrolabe, 1 = Dual Octahedral Cage & Orbital Frame, 2 = Helical Fluted Monolith
   offsetX?: number;
   className?: string;
 }
@@ -32,9 +32,9 @@ void main() {
   v_energy = a_energy;
   v_depth = clamp((clip.z / clip.w) * 0.5 + 0.5, 0.0, 1.0);
 
-  // Dense, solid micro-spheres at rest; subtle flare when dispersed
-  float baseSize = mix(4.25, 2.35, v_depth);
-  float boost = 1.0 + a_energy * 0.65;
+  // Fine, razor-crisp micro-grains at rest; clean flare when dispersed
+  float baseSize = mix(2.85, 1.40, v_depth);
+  float boost = 1.0 + a_energy * 0.55;
   gl_PointSize = baseSize * boost * u_pixelRatio;
 }
 `;
@@ -54,44 +54,41 @@ void main() {
 
   float z = sqrt(1.0 - r2);
   vec3 sphereN = normalize(vec3(uv.x, -uv.y, z));
-  vec3 N = normalize(mix(v_normal, sphereN, 0.48));
+  // Preserve 86% true facet normal so flat architectural planes shade razor-cleanly
+  vec3 N = normalize(mix(v_normal, sphereN, 0.14));
 
   vec3 keyDir = normalize(vec3(-0.58, 0.76, 0.58));
   vec3 rimDir = normalize(vec3(0.75, -0.25, -0.5));
 
   float diff = max(dot(N, keyDir), 0.0);
-  float spec = pow(max(dot(reflect(-keyDir, N), vec3(0.0, 0.0, 1.0)), 0.0), 12.0);
-  float rim = pow(max(dot(N, rimDir), 0.0), 2.2);
-  float ao = mix(1.0, 0.48, v_depth);
+  float spec = pow(max(dot(reflect(-keyDir, N), vec3(0.0, 0.0, 1.0)), 0.0), 22.0);
+  float rim = pow(max(dot(N, rimDir), 0.0), 2.6);
+  float ao = mix(1.0, 0.40, v_depth);
 
-  vec3 shadowCol = vec3(0.14, 0.15, 0.21);
-  vec3 litCol = vec3(0.76, 0.79, 0.90);
-  vec3 matteSphere = mix(shadowCol, litCol, diff * 0.88 + 0.12) * ao;
-  matteSphere += vec3(0.9, 0.92, 1.0) * spec * 0.42;
-  matteSphere += u_accent * rim * 0.55;
+  vec3 shadowCol = vec3(0.085, 0.092, 0.125);
+  vec3 litCol = vec3(0.84, 0.86, 0.94);
+  vec3 matteFacet = mix(shadowCol, litCol, diff * 0.90 + 0.10) * ao;
+  matteFacet += vec3(0.92, 0.94, 1.0) * spec * 0.34;
+  matteFacet += u_accent * rim * 0.36;
 
-  vec3 hotCore = mix(u_accent * 1.45 + vec3(0.32), vec3(0.97, 0.99, 1.0), 0.78);
+  vec3 hotCore = mix(u_accent * 1.25 + vec3(0.35), vec3(0.97, 0.99, 1.0), 0.80);
   float e = smoothstep(0.02, 0.58, v_energy);
-  vec3 finalCol = mix(matteSphere, hotCore, e);
+  vec3 finalCol = mix(matteFacet, hotCore, e);
 
-  float restAlpha = smoothstep(1.0, 0.72, r2);
-  float mistAlpha = smoothstep(1.0, 0.12, r2) * 0.95;
+  float restAlpha = smoothstep(1.0, 0.86, r2);
+  float mistAlpha = smoothstep(1.0, 0.18, r2) * 0.92;
   float alpha = mix(restAlpha, mistAlpha, e);
-  if (alpha < 0.25) discard;
+  if (alpha < 0.30) discard;
   gl_FragColor = vec4(finalCol, alpha);
 }
 `;
 
-const PARTICLE_COUNT = 38000;
+const PARTICLE_COUNT = 44000;
 
-function buildIcosahedronFaces(): Array<
-  [
-    [number, number, number],
-    [number, number, number],
-    [number, number, number],
-    [number, number, number],
-  ]
-> {
+function buildIcosahedron(): {
+  faces: Array<[[number, number, number], [number, number, number], [number, number, number], [number, number, number]]>;
+  edges: Array<[[number, number, number], [number, number, number], [number, number, number]]>;
+} {
   const t = (1 + Math.sqrt(5)) / 2;
   const rawVerts: [number, number, number][] = [
     [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
@@ -108,10 +105,14 @@ function buildIcosahedronFaces(): Array<
     [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
     [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
   ];
-  return indices.map(([a, b, c]) => {
-    const va = verts[a];
-    const vb = verts[b];
-    const vc = verts[c];
+  const edgeMap = new Map<string, [number, number]>();
+  const faces = indices.map(([a, b, c]) => {
+    const pairs: [number, number][] = [[a, b], [b, c], [c, a]];
+    for (const [p, q] of pairs) {
+      const key = p < q ? `${p}-${q}` : `${q}-${p}`;
+      if (!edgeMap.has(key)) edgeMap.set(key, [p, q]);
+    }
+    const va = verts[a], vb = verts[b], vc = verts[c];
     const ux = vb[0] - va[0], uy = vb[1] - va[1], uz = vb[2] - va[2];
     const vx = vc[0] - va[0], vy = vc[1] - va[1], vz = vc[2] - va[2];
     let nx = uy * vz - uz * vy;
@@ -119,11 +120,56 @@ function buildIcosahedronFaces(): Array<
     let nz = ux * vy - uy * vx;
     const nl = Math.hypot(nx, ny, nz) || 1;
     nx /= nl; ny /= nl; nz /= nl;
-    return [va, vb, vc, [nx, ny, nz]];
+    return [va, vb, vc, [nx, ny, nz]] as [
+      [number, number, number],
+      [number, number, number],
+      [number, number, number],
+      [number, number, number],
+    ];
   });
+  const edges = Array.from(edgeMap.values()).map(([a, b]) => {
+    const va = verts[a], vb = verts[b];
+    let mx = va[0] + vb[0], my = va[1] + vb[1], mz = va[2] + vb[2];
+    const ml = Math.hypot(mx, my, mz) || 1;
+    mx /= ml; my /= ml; mz /= ml;
+    return [va, vb, [mx, my, mz]] as [
+      [number, number, number],
+      [number, number, number],
+      [number, number, number],
+    ];
+  });
+  return { faces, edges };
 }
 
-const ICO_FACES = buildIcosahedronFaces();
+const { faces: ICO_FACES, edges: ICO_EDGES } = buildIcosahedron();
+
+const OCTA_VERTS: [number, number, number][] = [
+  [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1],
+];
+const OCTA_FACES = [
+  [0, 4, 2], [0, 2, 5], [0, 5, 3], [0, 3, 4],
+  [1, 2, 4], [1, 5, 2], [1, 3, 5], [1, 4, 3],
+].map(([a, b, c]) => {
+  const va = OCTA_VERTS[a], vb = OCTA_VERTS[b], vc = OCTA_VERTS[c];
+  const ux = vb[0] - va[0], uy = vb[1] - va[1], uz = vb[2] - va[2];
+  const vx = vc[0] - va[0], vy = vc[1] - va[1], vz = vc[2] - va[2];
+  let nx = uy * vz - uz * vy;
+  let ny = uz * vx - ux * vz;
+  let nz = ux * vy - uy * vx;
+  const nl = Math.hypot(nx, ny, nz) || 1;
+  nx /= nl; ny /= nl; nz /= nl;
+  return [va, vb, vc, [nx, ny, nz]] as [
+    [number, number, number],
+    [number, number, number],
+    [number, number, number],
+    [number, number, number],
+  ];
+});
+const OCTA_EDGES: Array<[[number, number, number], [number, number, number]]> = [
+  [0, 2], [0, 3], [0, 4], [0, 5],
+  [1, 2], [1, 3], [1, 4], [1, 5],
+  [2, 4], [4, 3], [3, 5], [5, 2],
+].map(([a, b]) => [OCTA_VERTS[a], OCTA_VERTS[b]]);
 
 function rotateVec(
   x: number,
@@ -154,54 +200,92 @@ function sampleSculpturePoints(count: number, mode: number): {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
+  // Low-discrepancy R2 Fibonacci sequence for clean, clump-free surface tessellation
+  const g = 1.324717957244746;
+  const a1 = 1 / g;
+  const a2 = 1 / (g * g);
+
   for (let i = 0; i < count; i++) {
-    const h1 = nextRand();
-    const h2 = nextRand();
+    const h1 = (i * a1 + nextRand() * 0.002) % 1;
+    const h2 = (i * a2 + nextRand() * 0.002) % 1;
     const h3 = nextRand();
 
     let x = 0, y = 0, z = 0;
     let nx = 0, ny = 0, nz = 1;
 
     if (mode === 1) {
-      if (i < count * 0.85) {
-        const t = (i / (count * 0.85)) * Math.PI * 2;
-        const v = h2 * Math.PI * 2;
-        const p = 3, q = 7;
-        const R = 1.04 + 0.32 * Math.cos(q * t);
-        const cx = R * Math.cos(p * t);
-        const cy = 0.44 * Math.sin(q * t);
-        const cz = R * Math.sin(p * t);
-
-        const flute = 0.165 * (1 + 0.32 * Math.cos(6 * v));
-        const len = Math.hypot(cx, cz) || 1;
-        const ox = cx / len, oz = cz / len;
-
-        nx = ox * Math.cos(v);
-        ny = Math.sin(v);
-        nz = oz * Math.cos(v);
-
-        x = cx + flute * nx;
-        y = cy + flute * ny;
-        z = cz + flute * nz;
+      // Precision Dual Compound Octahedron & Orthogonal Machined Gimbal Frames
+      if (i < count * 0.42) {
+        const isInner = i % 2 === 1;
+        const face = OCTA_FACES[Math.floor(i / 2) % OCTA_FACES.length];
+        let u = h1, v = h2;
+        if (u + v > 1) { u = 1 - u; v = 1 - v; }
+        const w = 1 - u - v;
+        const scale = isInner ? 0.92 : 1.05;
+        const [a, b, c, fn] = face;
+        const lx = (a[0] * u + b[0] * v + c[0] * w) * scale;
+        const ly = (a[1] * u + b[1] * v + c[1] * w) * scale;
+        const lz = (a[2] * u + b[2] * v + c[2] * w) * scale;
+        if (isInner) {
+          [x, y, z] = rotateVec(lx, ly, lz, 0.7854, 0.6155);
+          [nx, ny, nz] = rotateVec(fn[0], fn[1], fn[2], 0.7854, 0.6155);
+        } else {
+          x = lx; y = ly; z = lz;
+          nx = fn[0]; ny = fn[1]; nz = fn[2];
+        }
+      } else if (i < count * 0.60) {
+        // Dense razor-sharp octahedral crease rails
+        const isInner = i % 2 === 1;
+        const [va, vb] = OCTA_EDGES[Math.floor(i / 2) % OCTA_EDGES.length];
+        const s = (i % 180) / 179;
+        const scale = isInner ? 0.925 : 1.055;
+        const lx = (va[0] + (vb[0] - va[0]) * s) * scale;
+        const ly = (va[1] + (vb[1] - va[1]) * s) * scale;
+        const lz = (va[2] + (vb[2] - va[2]) * s) * scale;
+        const lnl = Math.hypot(lx, ly, lz) || 1;
+        if (isInner) {
+          [x, y, z] = rotateVec(lx, ly, lz, 0.7854, 0.6155);
+          [nx, ny, nz] = rotateVec(lx / lnl, ly / lnl, lz / lnl, 0.7854, 0.6155);
+        } else {
+          x = lx; y = ly; z = lz;
+          nx = lx / lnl; ny = ly / lnl; nz = lz / lnl;
+        }
       } else {
-        const edgeGroup = i % 30;
-        const face = ICO_FACES[edgeGroup % ICO_FACES.length];
-        const a = face[0];
-        const b = face[(edgeGroup % 2) + 1];
-        const s = h1;
-        const r = 1.62;
-        x = (a[0] + (b[0] - a[0]) * s) * r;
-        y = (a[1] + (b[1] - a[1]) * s) * r;
-        z = (a[2] + (b[2] - a[2]) * s) * r;
-        const nl = Math.hypot(x, y, z) || 1;
-        nx = x / nl; ny = y / nl; nz = z / nl;
+        // Two chamfered square-section machined orbital rings + sharp corner bevel rails
+        const ringIdx = i % 2;
+        const ang = h1 * Math.PI * 2;
+        const isCornerEdge = i % 5 === 0;
+        const baseR = ringIdx === 0 ? 1.24 : 1.50;
+        const wSpan = 0.068;
+        const tSpan = 0.044;
+        let dr = 0, dy = 0, nr = 0, ndy = 0;
+        if (isCornerEdge) {
+          const corner = Math.floor(h3 * 4);
+          dr = corner % 2 === 0 ? tSpan : -tSpan;
+          dy = corner < 2 ? wSpan : -wSpan;
+          nr = dr > 0 ? 0.7 : -0.7;
+          ndy = dy > 0 ? 0.7 : -0.7;
+        } else {
+          const faceSel = Math.floor(h3 * 4);
+          const span = (h2 - 0.5) * 2;
+          if (faceSel === 0) { dr = tSpan; dy = span * wSpan; nr = 1; }
+          else if (faceSel === 1) { dr = -tSpan; dy = span * wSpan; nr = -1; }
+          else if (faceSel === 2) { dr = span * tSpan; dy = wSpan; ndy = 1; }
+          else { dr = span * tSpan; dy = -wSpan; ndy = -1; }
+        }
+        const rr = baseR + dr;
+        const tx = ringIdx === 0 ? 0.55 : -0.82;
+        const tz = ringIdx === 0 ? 0.42 : -0.58;
+        [x, y, z] = rotateVec(Math.cos(ang) * rr, dy, Math.sin(ang) * rr, tx, tz);
+        [nx, ny, nz] = rotateVec(Math.cos(ang) * nr, ndy, Math.sin(ang) * nr, tx, tz);
       }
     } else if (mode === 2) {
-      if (i < count * 0.74) {
+      // Precision Twisted Octagonal Architectural Monolith + Sharp Ridge Rails + Gimbal Frame
+      if (i < count * 0.58) {
         const yFrac = h1 * 2 - 1;
-        const py = yFrac * 1.28;
-        const twist = yFrac * 1.45;
-        const taper = 0.78 - Math.abs(yFrac) * 0.25;
+        const py = yFrac * 1.26;
+        const twist = yFrac * 1.38;
+        const taper = 0.74 - Math.abs(yFrac) * 0.22;
 
         const side = Math.floor(h2 * 8);
         const sideT = (h2 * 8) % 1;
@@ -210,31 +294,62 @@ function sampleSculpturePoints(count: number, mode: number): {
         const lx = (Math.cos(ang0) * (1 - sideT) + Math.cos(ang1) * sideT) * taper;
         const lz = (Math.sin(ang0) * (1 - sideT) + Math.sin(ang1) * sideT) * taper;
 
-        const fin = 1.0 + 0.06 * Math.sin(yFrac * Math.PI * 10);
+        // Crisp architectural stepped cornices along height
+        const step = 1.0 + 0.045 * Math.sign(Math.sin(yFrac * Math.PI * 8));
         const ct = Math.cos(twist), st = Math.sin(twist);
-        x = (lx * ct - lz * st) * fin;
-        z = (lx * st + lz * ct) * fin;
+        x = (lx * ct - lz * st) * step;
+        z = (lx * st + lz * ct) * step;
         y = py;
 
         const midAng = (ang0 + ang1) * 0.5 + twist;
         nx = Math.cos(midAng);
-        ny = 0.18 * yFrac;
+        ny = 0.14 * yFrac;
         nz = Math.sin(midAng);
+      } else if (i < count * 0.76) {
+        // Explicit laser-sharp vertical helical ridge rails along all 8 corners
+        const ridge = i % 8;
+        const yFrac = h1 * 2 - 1;
+        const py = yFrac * 1.26;
+        const twist = yFrac * 1.38;
+        const taper = (0.74 - Math.abs(yFrac) * 0.22) * (1.0 + 0.048 * Math.sign(Math.sin(yFrac * Math.PI * 8)));
+        const ang = (ridge / 8) * Math.PI * 2 + twist;
+        x = Math.cos(ang) * taper;
+        z = Math.sin(ang) * taper;
+        y = py;
+        nx = Math.cos(ang);
+        ny = 0.12 * yFrac;
+        nz = Math.sin(ang);
       } else {
+        // Twin sharp chamfered architectural gimbal rings framing the spire
         const ring = i % 2;
         const ang = h1 * Math.PI * 2;
-        const w = (h2 - 0.5) * 0.09;
-        const rad = ring === 0 ? 1.4 : 1.58;
-        const rx = Math.cos(ang) * rad;
-        const rz = Math.sin(ang) * rad;
-        const ry = w;
-        [x, y, z] = rotateVec(rx, ry, rz, ring === 0 ? 0.65 : -0.55, ring === 0 ? 0.35 : -0.42);
-        nx = Math.cos(ang);
-        ny = 0.2;
-        nz = Math.sin(ang);
+        const isEdge = i % 4 === 0;
+        const tSpan = 0.036;
+        const wSpan = 0.056;
+        const rad = ring === 0 ? 1.36 : 1.56;
+        let dr = 0, dy = 0, nr = 0, ndy = 0;
+        if (isEdge) {
+          const c = Math.floor(h3 * 4);
+          dr = c % 2 === 0 ? tSpan : -tSpan;
+          dy = c < 2 ? wSpan : -wSpan;
+          nr = dr > 0 ? 0.7 : -0.7;
+          ndy = dy > 0 ? 0.7 : -0.7;
+        } else {
+          const f = Math.floor(h3 * 4);
+          const s = (h2 - 0.5) * 2;
+          if (f === 0) { dr = tSpan; dy = s * wSpan; nr = 1; }
+          else if (f === 1) { dr = -tSpan; dy = s * wSpan; nr = -1; }
+          else if (f === 2) { dr = s * tSpan; dy = wSpan; ndy = 1; }
+          else { dr = s * tSpan; dy = -wSpan; ndy = -1; }
+        }
+        const tx = ring === 0 ? 0.65 : -0.58;
+        const tz = ring === 0 ? 0.35 : -0.44;
+        [x, y, z] = rotateVec(Math.cos(ang) * (rad + dr), dy, Math.sin(ang) * (rad + dr), tx, tz);
+        [nx, ny, nz] = rotateVec(Math.cos(ang) * nr, ndy, Math.sin(ang) * nr, tx, tz);
       }
     } else {
-      if (i < count * 0.46) {
+      // Mode 0: Precision Faceted Icosahedron + Sharp Wireframe Edge Rails + 3 Chamfered Gyro Rings
+      if (i < count * 0.44) {
         const face = ICO_FACES[i % ICO_FACES.length];
         let u = h1;
         let v = h2;
@@ -243,7 +358,7 @@ function sampleSculpturePoints(count: number, mode: number): {
           v = 1 - v;
         }
         const w = 1 - u - v;
-        const scale = 0.78;
+        const scale = 0.80;
         const [a, b, c, fn] = face;
         x = (a[0] * u + b[0] * v + c[0] * w) * scale;
         y = (a[1] * u + b[1] * v + c[1] * w) * scale;
@@ -251,19 +366,41 @@ function sampleSculpturePoints(count: number, mode: number): {
         nx = fn[0];
         ny = fn[1];
         nz = fn[2];
-      } else if (i < count * 0.92) {
+      } else if (i < count * 0.56) {
+        // Explicit sharp crease rails along all 30 edges of the core icosahedron
+        const [va, vb, edgeN] = ICO_EDGES[i % ICO_EDGES.length];
+        const s = (i % 160) / 159;
+        const scale = 0.805;
+        x = (va[0] + (vb[0] - va[0]) * s) * scale;
+        y = (va[1] + (vb[1] - va[1]) * s) * scale;
+        z = (va[2] + (vb[2] - va[2]) * s) * scale;
+        nx = edgeN[0];
+        ny = edgeN[1];
+        nz = edgeN[2];
+      } else {
+        // 3 Precision square-section gyroscopic rings with crisp locked edge rails (zero dusty outer fog)
         const ringIdx = i % 3;
         const ang = h1 * Math.PI * 2;
-        const faceSel = Math.floor(h3 * 4);
-        const ribbon = (h2 - 0.5) * 0.13;
-        const thick = 0.052;
+        const isEdge = i % 5 === 0;
+        const wSpan = 0.064;
+        const tSpan = 0.042;
+        const baseR = ringIdx === 0 ? 1.12 : ringIdx === 1 ? 1.34 : 1.56;
 
-        const baseR = ringIdx === 0 ? 1.1 : ringIdx === 1 ? 1.32 : 1.54;
         let dr = 0, dy = 0, nr = 0, ndy = 0;
-        if (faceSel === 0) { dr = thick; dy = ribbon; nr = 1; }
-        else if (faceSel === 1) { dr = -thick; dy = ribbon; nr = -1; }
-        else if (faceSel === 2) { dr = ribbon; dy = thick; ndy = 1; }
-        else { dr = ribbon; dy = -thick; ndy = -1; }
+        if (isEdge) {
+          const c = Math.floor(h3 * 4);
+          dr = c % 2 === 0 ? tSpan : -tSpan;
+          dy = c < 2 ? wSpan : -wSpan;
+          nr = dr > 0 ? 0.7 : -0.7;
+          ndy = dy > 0 ? 0.7 : -0.7;
+        } else {
+          const faceSel = Math.floor(h3 * 4);
+          const span = (h2 - 0.5) * 2;
+          if (faceSel === 0) { dr = tSpan; dy = span * wSpan; nr = 1; }
+          else if (faceSel === 1) { dr = -tSpan; dy = span * wSpan; nr = -1; }
+          else if (faceSel === 2) { dr = span * tSpan; dy = wSpan; ndy = 1; }
+          else { dr = span * tSpan; dy = -wSpan; ndy = -1; }
+        }
 
         const rr = baseR + dr;
         const rx = Math.cos(ang) * rr;
@@ -278,16 +415,6 @@ function sampleSculpturePoints(count: number, mode: number): {
         const [tx, tz] = tilts[ringIdx];
         [x, y, z] = rotateVec(rx, ry, rz, tx, tz);
         [nx, ny, nz] = rotateVec(Math.cos(ang) * nr, ndy, Math.sin(ang) * nr, tx, tz);
-      } else {
-        const phi = Math.acos(1 - 2 * h1);
-        const theta = h2 * Math.PI * 2;
-        const rad = 1.68 + (h3 - 0.5) * 0.04;
-        nx = Math.sin(phi) * Math.cos(theta);
-        ny = Math.cos(phi);
-        nz = Math.sin(phi) * Math.sin(theta);
-        x = nx * rad;
-        y = ny * rad;
-        z = nz * rad;
       }
     }
 
