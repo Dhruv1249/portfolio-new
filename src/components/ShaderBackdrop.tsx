@@ -28,9 +28,11 @@ uniform vec3 u_colorA;
 uniform vec3 u_colorB;
 
 float hash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+#else
+  return fract(sin(mod(dot(p, vec2(12.9898, 78.233)), 6.2831853)) * 43.5453);
+#endif
 }
 
 float noise(vec2 p) {
@@ -75,17 +77,17 @@ void main() {
 
   float f = fbm(p * 1.35 + 2.2 * r);
 
-  float ridge = smoothstep(0.32, 0.86, f);
-  float specular = pow(clamp(1.0 - abs(f - 0.62) * 3.4, 0.0, 1.0), 3.2);
+  float ridge = smoothstep(0.36, 0.88, f);
+  float specular = pow(clamp(1.0 - abs(f - 0.62) * 3.5, 0.0, 1.0), 3.2);
 
-  vec3 base = u_colorB * 0.28 + vec3(0.012, 0.012, 0.018);
-  vec3 col = mix(base, u_colorB * 0.56, smoothstep(0.18, 0.74, f));
-  col = mix(col, u_colorA * 0.68, ridge * 0.52);
-  col += u_colorA * specular * 0.28;
-  col += vec3(0.92, 0.94, 1.0) * pow(specular, 4.0) * 0.11;
+  vec3 base = vec3(0.012, 0.01, 0.02);
+  vec3 col = mix(base, u_colorB * 0.5, smoothstep(0.18, 0.72, f));
+  col = mix(col, u_colorA * 0.85, ridge * 0.62);
+  col += u_colorA * specular * 0.38;
+  col += vec3(0.92, 0.94, 1.0) * pow(specular, 4.0) * 0.14;
 
-  float vig = smoothstep(1.38, 0.22, length(p));
-  col *= mix(0.42, 1.0, vig);
+  float vig = smoothstep(1.32, 0.22, length(p));
+  col *= mix(0.32, 1.0, vig);
 
   gl_FragColor = vec4(col, 1.0);
 }
