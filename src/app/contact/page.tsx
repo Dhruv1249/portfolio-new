@@ -8,6 +8,11 @@ import { Footer } from "@/components/Footer";
 
 type SubmitStatus = "idle" | "sending" | "sent" | "error";
 
+const WEB3FORMS_ENDPOINT = "https://api.web3forms.com/submit";
+const WEB3FORMS_ACCESS_KEY =
+  process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY?.trim() ||
+  "3a7e6a25-cf33-465f-ac48-4cecf27a7298";
+
 export default function ContactPage() {
   const { profile } = usePortfolio();
   const [copied, setCopied] = useState(false);
@@ -16,6 +21,7 @@ export default function ContactPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [botcheck, setBotcheck] = useState(false);
 
   const isSending = status === "sending";
   const isSent = status === "sent";
@@ -34,22 +40,45 @@ export default function ContactPage() {
     e.preventDefault();
     if (isSending) return;
 
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
+    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
+      setStatus("error");
+      setErrorMsg("Please fill out your name, email address, and message.");
+      return;
+    }
+
     setStatus("sending");
     setErrorMsg("");
 
     try {
-      const res = await fetch("/api/contact", {
+      const res = await fetch(WEB3FORMS_ENDPOINT, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, message }),
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          access_key: WEB3FORMS_ACCESS_KEY,
+          subject: `Portfolio inquiry from ${trimmedName}`,
+          from_name: "Dhruv Portfolio Contact",
+          name: trimmedName,
+          email: trimmedEmail,
+          message: trimmedMessage,
+          botcheck,
+        }),
       });
 
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        message?: string;
+      };
 
-      if (!res.ok) {
+      if (!res.ok || !data.success) {
         setStatus("error");
         setErrorMsg(
-          data.error ||
+          data.message ||
             "Could not send your message. Please try again or email directly."
         );
         return;
@@ -153,6 +182,16 @@ export default function ContactPage() {
               onSubmit={handleSubmit}
               className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/82 backdrop-blur-xl p-6 sm:p-8 space-y-6"
             >
+              <input
+                type="checkbox"
+                name="botcheck"
+                checked={botcheck}
+                onChange={(e) => setBotcheck(e.target.checked)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="hidden"
+              />
               <div>
                 <label className="block font-mono-tech text-xs uppercase tracking-wider text-[var(--text-subtle)]">
                   Your Name
