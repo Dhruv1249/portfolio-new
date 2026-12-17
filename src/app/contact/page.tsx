@@ -2,17 +2,23 @@
 
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Check, Copy } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Loader2 } from "lucide-react";
 import { usePortfolio } from "@/context/PortfolioContext";
 import { Footer } from "@/components/Footer";
+
+type SubmitStatus = "idle" | "sending" | "sent" | "error";
 
 export default function ContactPage() {
   const { profile } = usePortfolio();
   const [copied, setCopied] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [status, setStatus] = useState<SubmitStatus>("idle");
+  const [errorMsg, setErrorMsg] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+
+  const isSending = status === "sending";
+  const isSent = status === "sent";
 
   const copyEmail = async () => {
     try {
@@ -24,15 +30,40 @@ export default function ContactPage() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const subject = encodeURIComponent(`Portfolio inquiry from ${name || "Visitor"}`);
-    const body = encodeURIComponent(
-      `Name: ${name}\nEmail: ${email}\n\n${message}`
-    );
-    window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`;
-    setSent(true);
-    setTimeout(() => setSent(false), 3500);
+    if (isSending) return;
+
+    setStatus("sending");
+    setErrorMsg("");
+
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, message }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+
+      if (!res.ok) {
+        setStatus("error");
+        setErrorMsg(
+          data.error ||
+            "Could not send your message. Please try again or email directly."
+        );
+        return;
+      }
+
+      setStatus("sent");
+      setName("");
+      setEmail("");
+      setMessage("");
+      setTimeout(() => setStatus("idle"), 4500);
+    } catch {
+      setStatus("error");
+      setErrorMsg("Network error while sending message. Please try again.");
+    }
   };
 
   return (
@@ -129,10 +160,11 @@ export default function ContactPage() {
                 <input
                   type="text"
                   required
+                  disabled={isSending}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Alex Rivera"
-                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)]/85 px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff]"
+                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)]/85 px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff] disabled:opacity-60"
                 />
               </div>
 
@@ -143,10 +175,11 @@ export default function ContactPage() {
                 <input
                   type="email"
                   required
+                  disabled={isSending}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="alex@company.com"
-                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)]/85 px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff]"
+                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)]/85 px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff] disabled:opacity-60"
                 />
               </div>
 
@@ -157,34 +190,53 @@ export default function ContactPage() {
                 <textarea
                   rows={4}
                   required
+                  disabled={isSending}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Tell me about your team, role, or project..."
-                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)]/85 px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff]"
+                  className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)]/85 px-4 py-3 text-sm text-[var(--fg)] outline-none focus:border-[#584dff] disabled:opacity-60"
                 />
               </div>
 
+              {status === "error" && errorMsg && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-400"
+                >
+                  {errorMsg}
+                </p>
+              )}
+
               <motion.button
                 type="submit"
-                animate={sent ? { scale: [1, 0.985, 1.015, 1] } : undefined}
+                disabled={isSending}
+                animate={isSent ? { scale: [1, 0.985, 1.015, 1] } : undefined}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-medium text-white transition-colors cursor-pointer ${
-                  sent
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-medium text-white transition-colors cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed ${
+                  isSent
                     ? "bg-emerald-600 hover:bg-emerald-500"
                     : "bg-[#584dff] hover:bg-[#6a60ff]"
                 }`}
               >
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.span
-                    key={sent ? "sent" : "send"}
+                    key={status}
                     initial={{ opacity: 0, scale: 0.85, filter: "blur(3px)" }}
                     animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
                     exit={{ opacity: 0, scale: 0.85, filter: "blur(3px)" }}
                     transition={{ duration: 0.16 }}
                     className="inline-flex items-center gap-2"
                   >
-                    <span>{sent ? "Draft ready in email client" : "Send message"}</span>
-                    {sent ? (
+                    <span>
+                      {isSending
+                        ? "Sending..."
+                        : isSent
+                          ? "Message sent"
+                          : "Send message"}
+                    </span>
+                    {isSending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : isSent ? (
                       <Check className="h-4 w-4" />
                     ) : (
                       <ArrowUpRight className="h-4 w-4" />
