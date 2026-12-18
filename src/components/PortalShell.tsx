@@ -322,6 +322,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               seed={routeSeed}
               isLight={theme === "light"}
               subtle
+              paused={menuOpen}
               trackScroll
               forcedScrollY={portalLocked ? lockedScrollY : undefined}
             />

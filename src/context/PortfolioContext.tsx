@@ -177,13 +177,31 @@ export function PortfolioProvider({
 
     let rafId = 0;
     const raf = (time: number) => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
       lenis.raf(time);
       rafId = requestAnimationFrame(raf);
     };
-    rafId = requestAnimationFrame(raf);
+    const onVisChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        rafId = requestAnimationFrame(raf);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+    if (!document.hidden) {
+      rafId = requestAnimationFrame(raf);
+    }
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
+      document.removeEventListener("visibilitychange", onVisChange);
       lenis.destroy();
       lenisRef.current = null;
     };

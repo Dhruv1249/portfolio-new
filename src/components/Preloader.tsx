@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { PROFILE } from "@/data/portfolio";
 
@@ -10,10 +10,15 @@ export function Preloader({ onComplete }: { onComplete?: () => void }) {
   const [phase, setPhase] = useState<"slit" | "portal" | "expand" | "done">(() =>
     hasPlayedBoot ? "done" : "slit"
   );
+  const onCompleteRef = useRef(onComplete);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   useEffect(() => {
     if (hasPlayedBoot) {
-      onComplete?.();
+      onCompleteRef.current?.();
       return;
     }
 
@@ -22,7 +27,7 @@ export function Preloader({ onComplete }: { onComplete?: () => void }) {
     const t3 = setTimeout(() => {
       hasPlayedBoot = true;
       setPhase("done");
-      onComplete?.();
+      onCompleteRef.current?.();
     }, 1420);
 
     return () => {
@@ -30,7 +35,7 @@ export function Preloader({ onComplete }: { onComplete?: () => void }) {
       clearTimeout(t2);
       clearTimeout(t3);
     };
-  }, [onComplete]);
+  }, []);
 
   if (phase === "done") return null;
 
@@ -41,7 +46,7 @@ export function Preloader({ onComplete }: { onComplete?: () => void }) {
         initial={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-white text-black"
+        className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-white text-black"
         aria-hidden="true"
       >
         {/* Flanking Editorial Text (left & right of the center portal slit) */}

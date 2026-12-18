@@ -121,7 +121,7 @@ export function ShaderBackdrop({
       antialias: false,
       depth: false,
       stencil: false,
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
       powerPreference: "high-performance",
     });
     if (!gl) return;
@@ -131,6 +131,10 @@ export function ShaderBackdrop({
       if (!sh) return null;
       gl.shaderSource(sh, src);
       gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        gl.deleteShader(sh);
+        return null;
+      }
       return sh;
     };
 
@@ -139,10 +143,20 @@ export function ShaderBackdrop({
     if (!vs || !fs) return;
 
     const prog = gl.createProgram();
-    if (!prog) return;
+    if (!prog) {
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      return;
+    }
     gl.attachShader(prog, vs);
     gl.attachShader(prog, fs);
     gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      return;
+    }
     gl.useProgram(prog);
 
     const buf = gl.createBuffer();
@@ -166,11 +180,14 @@ export function ShaderBackdrop({
     const curB = [...targetColors.current.b];
 
     let rafId = 0;
+    let disposed = false;
     let isVisible = true;
+    let contextLost = false;
     const start = performance.now();
     let lastFrame = 0;
 
     const drawFrame = (now: number, snap = false) => {
+      if (disposed || contextLost) return;
       const t = (now - start) * 0.001;
       const ta = targetColors.current.a;
       const tb = targetColors.current.b;
@@ -186,10 +203,15 @@ export function ShaderBackdrop({
       gl.uniform3f(uColorB, curB[0], curB[1], curB[2]);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
-    redrawRef.current = (snap = false) => drawFrame(performance.now(), snap);
+    redrawRef.current = (snap = false) => {
+      if (!disposed && !contextLost && isVisible && !document.hidden) {
+        drawFrame(performance.now(), snap);
+      }
+    };
 
     const updateSize = () => {
-      const scale = 0.45;
+      if (disposed || contextLost) return;
+      const scale = 0.4;
       const w = Math.max(1, Math.floor(canvas.clientWidth * scale));
       const h = Math.max(1, Math.floor(canvas.clientHeight * scale));
       if (canvas.width !== w || canvas.height !== h) {
@@ -205,7 +227,7 @@ export function ShaderBackdrop({
     resizeObs.observe(canvas);
 
     const tick = (now: number) => {
-      if (!isVisible || document.hidden) {
+      if (disposed || contextLost || !isVisible || document.hidden) {
         rafId = 0;
         return;
       }
@@ -221,7 +243,7 @@ export function ShaderBackdrop({
     drawFrame(start);
 
     const startLoop = () => {
-      if (!rafId && isVisible && !document.hidden) {
+      if (!disposed && !contextLost && !rafId && isVisible && !document.hidden) {
         rafId = requestAnimationFrame(tick);
       }
     };
@@ -249,18 +271,36 @@ export function ShaderBackdrop({
     };
     document.addEventListener("visibilitychange", onVisChange);
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      stopLoop();
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      drawFrame(performance.now(), true);
+      startLoop();
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
+    canvas.addEventListener("webglcontextrestored", onContextRestored);
+
     startLoop();
 
     return () => {
+      disposed = true;
       redrawRef.current = null;
       stopLoop();
       resizeObs.disconnect();
       visObs.disconnect();
       document.removeEventListener("visibilitychange", onVisChange);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
+      canvas.width = 1;
+      canvas.height = 1;
     };
   }, []);
 

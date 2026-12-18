@@ -31,49 +31,24 @@ export function CapabilityCanvasCard({
     let width = 440;
     let height = 320;
     let dpr = 1;
+    let rafId = 0;
+    let lastFrame = 0;
 
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const cw = Math.max(1, canvas.clientWidth || Math.round(canvas.getBoundingClientRect().width));
       const ch = Math.max(1, canvas.clientHeight || Math.round(canvas.getBoundingClientRect().height));
-      if (cw !== width || ch !== height || canvas.width !== Math.round(cw * dpr)) {
+      const targetW = Math.round(cw * dpr);
+      const targetH = Math.round(ch * dpr);
+      if (cw !== width || ch !== height || canvas.width !== targetW || canvas.height !== targetH) {
         width = cw;
         height = ch;
-        canvas.width = Math.round(cw * dpr);
-        canvas.height = Math.round(ch * dpr);
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
     };
     resize();
 
-    const ro = new ResizeObserver(() => {
-      resize();
-      if (!disposed) drawFrame(performance.now());
-    });
-    ro.observe(canvas);
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        isVisible = entries[0]?.isIntersecting ?? true;
-      },
-      { threshold: 0.01 }
-    );
-    io.observe(canvas);
-
-    const onPointerMove = (e: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      pointerRef.current = {
-        x: (e.clientX - rect.left) / Math.max(rect.width, 1),
-        y: (e.clientY - rect.top) / Math.max(rect.height, 1),
-        active: true,
-      };
-    };
-    const onPointerLeave = () => {
-      pointerRef.current.active = false;
-    };
-    canvas.addEventListener("pointermove", onPointerMove, { passive: true });
-    canvas.addEventListener("pointerleave", onPointerLeave);
-
-    let rafId = 0;
     const start = performance.now();
 
     // Octahedral/cuboid wireframe geometry for mode === "wireframe"
@@ -103,10 +78,8 @@ export function CapabilityCanvasCard({
     ];
     const glyphs = "01ABCDEF[]{}<>/|::#+=*";
 
-    const drawFrame = (now: number) => {
+    const renderOnce = (now: number) => {
       if (disposed) return;
-      rafId = requestAnimationFrame(drawFrame);
-      if (!isVisible || document.hidden) return;
 
       const t = (now - start) * 0.001;
       const p = pointerRef.current;
@@ -238,16 +211,89 @@ export function CapabilityCanvasCard({
       }
     };
 
-    drawFrame(start);
-    rafId = requestAnimationFrame(drawFrame);
+    const tick = (now: number) => {
+      if (disposed || !isVisible || document.hidden) {
+        rafId = 0;
+        return;
+      }
+      if (now - lastFrame >= 30) {
+        lastFrame = now;
+        renderOnce(now);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (!disposed && !rafId && isVisible && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const ro = new ResizeObserver(() => {
+      resize();
+      if (!disposed && isVisible && !document.hidden) {
+        renderOnce(performance.now());
+      }
+    });
+    ro.observe(canvas);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+        if (isVisible) {
+          renderOnce(performance.now());
+          startLoop();
+        } else {
+          stopLoop();
+        }
+      },
+      { threshold: 0.01 }
+    );
+    io.observe(canvas);
+
+    const onVisChange = () => {
+      if (document.hidden) stopLoop();
+      else {
+        renderOnce(performance.now());
+        startLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointerRef.current = {
+        x: (e.clientX - rect.left) / Math.max(rect.width, 1),
+        y: (e.clientY - rect.top) / Math.max(rect.height, 1),
+        active: true,
+      };
+    };
+    const onPointerLeave = () => {
+      pointerRef.current.active = false;
+    };
+    canvas.addEventListener("pointermove", onPointerMove, { passive: true });
+    canvas.addEventListener("pointerleave", onPointerLeave);
+
+    renderOnce(start);
+    startLoop();
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(rafId);
+      stopLoop();
       ro.disconnect();
       io.disconnect();
+      document.removeEventListener("visibilitychange", onVisChange);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerleave", onPointerLeave);
+      canvas.width = 1;
+      canvas.height = 1;
     };
   }, [mode, accentHex]);
 

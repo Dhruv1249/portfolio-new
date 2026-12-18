@@ -807,6 +807,7 @@ export function BasReliefSculpture({
 }: BasReliefSculptureProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wakeRef = useRef(true);
+  const startLoopRef = useRef<(() => void) | null>(null);
   const stateRef = useRef({
     variantId: VARIANT_ID[variant] ?? 0,
     accent: accentColor,
@@ -830,6 +831,7 @@ export function BasReliefSculpture({
       forcedScrollY,
     };
     wakeRef.current = true;
+    startLoopRef.current?.();
   }, [variant, accentColor, seed, isLight, subtle, paused, trackScroll, forcedScrollY]);
 
   useEffect(() => {
@@ -874,10 +876,11 @@ export function BasReliefSculpture({
     gl.bindTexture(gl.TEXTURE_2D, null);
 
     let disposed = false;
+    let contextLost = false;
     let needsDraw = true;
     const normalImg = new Image();
     normalImg.onload = () => {
-      if (disposed || !normalTex) return;
+      if (disposed || contextLost || !normalTex) return;
       gl.bindTexture(gl.TEXTURE_2D, normalTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
       gl.texImage2D(
@@ -895,6 +898,7 @@ export function BasReliefSculpture({
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
       gl.bindTexture(gl.TEXTURE_2D, null);
       needsDraw = true;
+      startLoop();
     };
     normalImg.src = "/textures/plaster-normal.jpg";
 
@@ -914,9 +918,28 @@ export function BasReliefSculpture({
     let width = 1440;
     let height = 900;
     let viewScaleY = 1.0;
+    let isVisible = true;
+    let rafId = 0;
+
+    const startLoop = () => {
+      if (!disposed && !contextLost && !rafId && isVisible && !document.hidden && !stateRef.current.paused) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    startLoopRef.current = startLoop;
+
     const resize = () => {
+      if (disposed || contextLost) return;
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.15);
       width = Math.max(1, Math.round(rect.width * dpr));
       height = Math.max(1, Math.round(rect.height * dpr));
       const cssScale = rect.width / Math.max(window.innerWidth, 1);
@@ -933,17 +956,22 @@ export function BasReliefSculpture({
         canvas.height = height;
         needsDraw = true;
       }
+      if (needsDraw) startLoop();
     };
     resize();
 
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    let isVisible = true;
     const io = new IntersectionObserver(
       (entries) => {
         isVisible = entries[0]?.isIntersecting ?? true;
-        if (isVisible) needsDraw = true;
+        if (isVisible) {
+          needsDraw = true;
+          startLoop();
+        } else {
+          stopLoop();
+        }
       },
       { threshold: 0.01 }
     );
@@ -951,11 +979,34 @@ export function BasReliefSculpture({
 
     const onVisibility = () => {
       isVisible = document.visibilityState === "visible";
-      if (isVisible) needsDraw = true;
+      if (isVisible) {
+        needsDraw = true;
+        startLoop();
+      } else {
+        stopLoop();
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
 
-    let rafId = 0;
+    const onScroll = () => {
+      if (stateRef.current.trackScroll && !stateRef.current.paused) {
+        startLoop();
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      stopLoop();
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      needsDraw = true;
+      startLoop();
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
+    canvas.addEventListener("webglcontextrestored", onContextRestored);
 
     const initialIsLight =
       stateRef.current.isLight ||
@@ -969,8 +1020,10 @@ export function BasReliefSculpture({
     let lastSeed = -1;
     let idleStreak = 0;
 
-    const drawNow = () => {
-      if (!isVisible || stateRef.current.paused) return;
+    const drawNow = (): boolean => {
+      if (disposed || contextLost || !isVisible || document.hidden || stateRef.current.paused) {
+        return false;
+      }
 
       const tgt = stateRef.current;
 
@@ -1008,7 +1061,7 @@ export function BasReliefSculpture({
         idleStreak = 0;
       } else {
         idleStreak++;
-        if (idleStreak > 30) return;
+        if (idleStreak > 24) return false;
       }
 
       lastScroll = scrollNorm;
@@ -1041,26 +1094,37 @@ export function BasReliefSculpture({
       gl.uniform1f(reliefLocs.scroll, scrollNorm);
       gl.uniform1f(reliefLocs.viewScaleY, viewScaleY);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
+      return true;
     };
 
-    const renderFrame = () => {
-      rafId = requestAnimationFrame(renderFrame);
-      drawNow();
-    };
+    function renderFrame() {
+      const keepRunning = drawNow();
+      if (keepRunning && !disposed && !contextLost) {
+        rafId = requestAnimationFrame(renderFrame);
+      } else {
+        rafId = 0;
+      }
+    }
 
     // Draw initial frame synchronously so canvas never flashes blank black before first RAF
     drawNow();
-    rafId = requestAnimationFrame(renderFrame);
+    startLoop();
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(rafId);
+      startLoopRef.current = null;
+      stopLoop();
       ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("scroll", onScroll);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
       gl.deleteTexture(normalTex);
       gl.deleteBuffer(quadBuf);
       gl.deleteProgram(reliefProg);
+      canvas.width = 1;
+      canvas.height = 1;
     };
   }, []);
 

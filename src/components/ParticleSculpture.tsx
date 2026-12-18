@@ -83,7 +83,8 @@ void main() {
 }
 `;
 
-const PARTICLE_COUNT = 44000;
+const DESKTOP_PARTICLE_COUNT = 26000;
+const MOBILE_PARTICLE_COUNT = 12000;
 
 function buildIcosahedron(): {
   faces: Array<[[number, number, number], [number, number, number], [number, number, number], [number, number, number]]>;
@@ -441,6 +442,10 @@ export function ParticleSculpture({
   const shapeRef = useRef(shapeMode);
   const offsetXRef = useRef(offsetX);
   const morphDirtyRef = useRef(false);
+  const particleCountRef = useRef(DESKTOP_PARTICLE_COUNT);
+  const sampleCacheRef = useRef<
+    Map<number, { positions: Float32Array; normals: Float32Array }>
+  >(new Map());
   const targetHomeRef = useRef<{
     positions: Float32Array;
     normals: Float32Array;
@@ -457,7 +462,13 @@ export function ParticleSculpture({
   useEffect(() => {
     if (shapeRef.current !== shapeMode) {
       shapeRef.current = shapeMode;
-      targetHomeRef.current = sampleSculpturePoints(PARTICLE_COUNT, shapeMode);
+      const count = particleCountRef.current;
+      let cached = sampleCacheRef.current.get(shapeMode);
+      if (!cached || cached.positions.length !== count * 3) {
+        cached = sampleSculpturePoints(count, shapeMode);
+        sampleCacheRef.current.set(shapeMode, cached);
+      }
+      targetHomeRef.current = cached;
       morphDirtyRef.current = true;
     }
   }, [shapeMode]);
@@ -466,9 +477,17 @@ export function ParticleSculpture({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const isLowPower =
+      window.innerWidth < 768 || (navigator.hardwareConcurrency || 4) <= 4;
+    const particleCount = isLowPower
+      ? MOBILE_PARTICLE_COUNT
+      : DESKTOP_PARTICLE_COUNT;
+    particleCountRef.current = particleCount;
+
     const gl = canvas.getContext("webgl", {
       alpha: true,
       antialias: false,
+      depth: true,
       powerPreference: "high-performance",
     });
     if (!gl) return;
@@ -478,6 +497,10 @@ export function ParticleSculpture({
       if (!sh) return null;
       gl.shaderSource(sh, src);
       gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        gl.deleteShader(sh);
+        return null;
+      }
       return sh;
     };
 
@@ -486,10 +509,20 @@ export function ParticleSculpture({
     if (!vs || !fs) return;
 
     const prog = gl.createProgram();
-    if (!prog) return;
+    if (!prog) {
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      return;
+    }
     gl.attachShader(prog, vs);
     gl.attachShader(prog, fs);
     gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      return;
+    }
     gl.useProgram(prog);
 
     gl.enable(gl.BLEND);
@@ -497,18 +530,22 @@ export function ParticleSculpture({
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
 
-    const initial = sampleSculpturePoints(PARTICLE_COUNT, shapeRef.current);
+    let initial = sampleCacheRef.current.get(shapeRef.current);
+    if (!initial || initial.positions.length !== particleCount * 3) {
+      initial = sampleSculpturePoints(particleCount, shapeRef.current);
+      sampleCacheRef.current.set(shapeRef.current, initial);
+    }
     targetHomeRef.current = initial;
 
     // Physics runs in LOCAL sculpture coordinates so GPU u_rot handles resting rotation at 0 CPU cost
     const homePos = new Float32Array(initial.positions);
     const homeNorm = new Float32Array(initial.normals);
     const curPos = new Float32Array(initial.positions);
-    const vel = new Float32Array(PARTICLE_COUNT * 3);
-    const energy = new Float32Array(PARTICLE_COUNT);
-    const hang = new Float32Array(PARTICLE_COUNT);
-    const seeds = new Float32Array(PARTICLE_COUNT);
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const vel = new Float32Array(particleCount * 3);
+    const energy = new Float32Array(particleCount);
+    const hang = new Float32Array(particleCount);
+    const seeds = new Float32Array(particleCount);
+    for (let i = 0; i < particleCount; i++) {
       seeds[i] = Math.random();
     }
 
@@ -547,13 +584,14 @@ export function ParticleSculpture({
       vx: 0,
       vy: 0,
       active: false,
+      lastMoveAt: 0,
     };
 
     let cachedRect = canvas.getBoundingClientRect();
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     const updateSize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       cachedRect = canvas.getBoundingClientRect();
       const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
@@ -575,6 +613,9 @@ export function ParticleSculpture({
         pointer.vx = Math.max(-0.26, Math.min(0.26, nx - pointer.x));
         pointer.vy = Math.max(-0.26, Math.min(0.26, ny - pointer.y));
       }
+      if (nx !== pointer.x || ny !== pointer.y) {
+        pointer.lastMoveAt = performance.now();
+      }
       pointer.x = nx;
       pointer.y = ny;
       pointer.active = true;
@@ -590,12 +631,29 @@ export function ParticleSculpture({
     window.addEventListener("pointerleave", handlePointerLeave);
 
     let rafId = 0;
+    let disposed = false;
+    let isVisible = true;
+    let contextLost = false;
+    let lastFrame = 0;
     const start = performance.now();
     const curAccent = [...accentRef.current];
     let curOffsetX = offsetXRef.current;
     let hasActiveWake = false;
+    const mvp = new Float32Array(16);
+    const rotMat = new Float32Array(9);
 
     const render = (now: number) => {
+      if (disposed || contextLost || !isVisible || document.hidden) {
+        rafId = 0;
+        return;
+      }
+      // Cap at ~60fps so 120Hz/144Hz displays don't double GPU/CPU load
+      if (now - lastFrame < 15) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+      lastFrame = now;
+
       const t = (now - start) * 0.001;
 
       // Shape morphing (only runs while transitioning between projects)
@@ -656,21 +714,23 @@ export function ParticleSculpture({
       const localVy = r01 * pointer.vx + r11 * pointer.vy;
       const localVz = r02 * pointer.vx + r12 * pointer.vy;
 
-      // Only run the 38k physics loop when cursor is over canvas OR particles are still settling
+      // Only run the CPU physics loop while cursor is actively moving over canvas OR particles are settling
       const pointerInBounds =
         pointer.active &&
         pointer.x >= -1.05 &&
         pointer.x <= 1.05 &&
         pointer.y >= -1.05 &&
         pointer.y <= 1.05;
+      const pointerMoving =
+        pointerInBounds && (now - pointer.lastMoveAt < 120 || mouseSpeed > 0.0008);
 
-      if (pointerInBounds || hasActiveWake) {
+      if (pointerMoving || hasActiveWake) {
         const baseSpring = 0.055;
         const baseDamping = 0.53;
         let stillMoving = false;
         let energyDirty = false;
 
-        for (let i = 0; i < PARTICLE_COUNT; i++) {
+        for (let i = 0; i < particleCount; i++) {
           const i3 = i * 3;
           let px = curPos[i3];
           let py = curPos[i3 + 1];
@@ -680,7 +740,7 @@ export function ParticleSculpture({
           const hy = homePos[i3 + 1];
           const hz = homePos[i3 + 2];
 
-          if (pointerInBounds) {
+          if (pointerMoving) {
             // World-space rotated coordinates for exact cursor NDC intersection
             const wx = r00 * px + r02 * pz;
             const wy = r10 * px + r11 * py + r12 * pz;
@@ -781,19 +841,15 @@ export function ParticleSculpture({
       const near = 0.1;
       const far = 20.0;
       const nf = 1 / (near - far);
-      const mvp = new Float32Array([
-        invAspectFov, 0, 0, 0,
-        0, fovScale, 0, 0,
-        -curOffsetX, 0, (far + near) * nf, -1,
-        curOffsetX * camZ, 0, 2 * far * near * nf - camZ * ((far + near) * nf), camZ,
-      ]);
+      mvp[0] = invAspectFov; mvp[1] = 0; mvp[2] = 0; mvp[3] = 0;
+      mvp[4] = 0; mvp[5] = fovScale; mvp[6] = 0; mvp[7] = 0;
+      mvp[8] = -curOffsetX; mvp[9] = 0; mvp[10] = (far + near) * nf; mvp[11] = -1;
+      mvp[12] = curOffsetX * camZ; mvp[13] = 0; mvp[14] = 2 * far * near * nf - camZ * ((far + near) * nf); mvp[15] = camZ;
 
       // Column-major mat3 matching R
-      const rotMat = new Float32Array([
-        r00, r10, r20,
-        r01, r11, r21,
-        r02, r12, r22,
-      ]);
+      rotMat[0] = r00; rotMat[1] = r10; rotMat[2] = r20;
+      rotMat[3] = r01; rotMat[4] = r11; rotMat[5] = r21;
+      rotMat[6] = r02; rotMat[7] = r12; rotMat[8] = r22;
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -803,36 +859,72 @@ export function ParticleSculpture({
       gl.uniform1f(uPixelRatio, dpr);
       gl.uniform3f(uAccent, curAccent[0], curAccent[1], curAccent[2]);
 
-      gl.drawArrays(gl.POINTS, 0, PARTICLE_COUNT);
+      gl.drawArrays(gl.POINTS, 0, particleCount);
 
-      if (!document.hidden) {
+      rafId = requestAnimationFrame(render);
+    };
+
+    const startLoop = () => {
+      if (!disposed && !contextLost && !rafId && isVisible && !document.hidden) {
         rafId = requestAnimationFrame(render);
-      } else {
+      }
+    };
+
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
         rafId = 0;
       }
     };
 
+    const visObs = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+        if (isVisible) startLoop();
+        else stopLoop();
+      },
+      { threshold: 0 }
+    );
+    visObs.observe(canvas);
+
     const onVisChange = () => {
-      if (!document.hidden && !rafId) {
-        rafId = requestAnimationFrame(render);
-      }
+      if (document.hidden) stopLoop();
+      else startLoop();
     };
     document.addEventListener("visibilitychange", onVisChange);
 
-    rafId = requestAnimationFrame(render);
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      stopLoop();
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      startLoop();
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
+    canvas.addEventListener("webglcontextrestored", onContextRestored);
+
+    startLoop();
 
     return () => {
-      if (rafId) cancelAnimationFrame(rafId);
+      disposed = true;
+      stopLoop();
       observer.disconnect();
+      visObs.disconnect();
       document.removeEventListener("visibilitychange", onVisChange);
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerleave", handlePointerLeave);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
       gl.deleteBuffer(posBuf);
       gl.deleteBuffer(normBuf);
       gl.deleteBuffer(energyBuf);
       gl.deleteProgram(prog);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
+      canvas.width = 1;
+      canvas.height = 1;
     };
   }, []);
 
