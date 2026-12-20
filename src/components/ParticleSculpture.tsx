@@ -61,8 +61,13 @@ void main() {
   vec3 rimDir = normalize(vec3(0.75, -0.25, -0.5));
 
   float diff = max(dot(N, keyDir), 0.0);
-  float spec = pow(max(dot(reflect(-keyDir, N), vec3(0.0, 0.0, 1.0)), 0.0), 22.0);
-  float rim = pow(max(dot(N, rimDir), 0.0), 2.6);
+  float s1 = max(dot(reflect(-keyDir, N), vec3(0.0, 0.0, 1.0)), 0.0);
+  float s2 = s1 * s1;
+  float s4 = s2 * s2;
+  float s8 = s4 * s4;
+  float spec = s8 * s8 * s4 * s2;
+  float rBase = max(dot(N, rimDir), 0.0);
+  float rim = rBase * rBase * sqrt(rBase);
   float ao = mix(1.0, 0.40, v_depth);
 
   vec3 shadowCol = vec3(0.085, 0.092, 0.125);
@@ -83,8 +88,21 @@ void main() {
 }
 `;
 
-const DESKTOP_PARTICLE_COUNT = 26000;
-const MOBILE_PARTICLE_COUNT = 12000;
+const DESKTOP_PARTICLE_COUNT = 20000;
+const MOBILE_PARTICLE_COUNT = 10000;
+const SOFTWARE_PARTICLE_COUNT = 3600;
+
+function isSoftwareWebGL(gl: WebGLRenderingContext): boolean {
+  try {
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    const renderer = dbg
+      ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "")
+      : String(gl.getParameter(gl.RENDERER) || "");
+    return /swiftshader|llvmpipe|software|subzero|basic render/i.test(renderer);
+  } catch {
+    return false;
+  }
+}
 
 function buildIcosahedron(): {
   faces: Array<[[number, number, number], [number, number, number], [number, number, number], [number, number, number]]>;
@@ -477,13 +495,6 @@ export function ParticleSculpture({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const isLowPower =
-      window.innerWidth < 768 || (navigator.hardwareConcurrency || 4) <= 4;
-    const particleCount = isLowPower
-      ? MOBILE_PARTICLE_COUNT
-      : DESKTOP_PARTICLE_COUNT;
-    particleCountRef.current = particleCount;
-
     const gl = canvas.getContext("webgl", {
       alpha: true,
       antialias: false,
@@ -491,6 +502,16 @@ export function ParticleSculpture({
       powerPreference: "high-performance",
     });
     if (!gl) return;
+
+    const isSoftware = isSoftwareWebGL(gl);
+    const isLowPower =
+      window.innerWidth < 768 || (navigator.hardwareConcurrency || 4) <= 4;
+    const particleCount = isSoftware
+      ? SOFTWARE_PARTICLE_COUNT
+      : isLowPower
+        ? MOBILE_PARTICLE_COUNT
+        : DESKTOP_PARTICLE_COUNT;
+    particleCountRef.current = particleCount;
 
     const compile = (type: number, src: string) => {
       const sh = gl.createShader(type);
@@ -588,10 +609,11 @@ export function ParticleSculpture({
     };
 
     let cachedRect = canvas.getBoundingClientRect();
-    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let dprCap = isSoftware ? 1.0 : 1.35;
+    let dpr = Math.min(window.devicePixelRatio || 1, dprCap);
 
     const updateSize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, dprCap);
       cachedRect = canvas.getBoundingClientRect();
       const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
@@ -631,10 +653,14 @@ export function ParticleSculpture({
     window.addEventListener("pointerleave", handlePointerLeave);
 
     let rafId = 0;
+    let cooldownTimer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
     let isVisible = true;
     let contextLost = false;
     let lastFrame = 0;
+    let prevCompletedAt = 0;
+    let slowFrames = 0;
+    const minFrameGap = isSoftware ? 33 : 15;
     const start = performance.now();
     const curAccent = [...accentRef.current];
     let curOffsetX = offsetXRef.current;
@@ -642,17 +668,35 @@ export function ParticleSculpture({
     const mvp = new Float32Array(16);
     const rotMat = new Float32Array(9);
 
+    const scheduleNextFrame = (delayMs = 0) => {
+      if (disposed || contextLost || !isVisible || document.hidden) {
+        rafId = 0;
+        return;
+      }
+      if (delayMs > 0) {
+        rafId = 0;
+        if (cooldownTimer === null) {
+          cooldownTimer = setTimeout(() => {
+            cooldownTimer = null;
+            startLoop();
+          }, delayMs);
+        }
+        return;
+      }
+      rafId = requestAnimationFrame(render);
+    };
+
     const render = (now: number) => {
       if (disposed || contextLost || !isVisible || document.hidden) {
         rafId = 0;
         return;
       }
-      // Cap at ~60fps so 120Hz/144Hz displays don't double GPU/CPU load
-      if (now - lastFrame < 15) {
+      if (now - lastFrame < minFrameGap) {
         rafId = requestAnimationFrame(render);
         return;
       }
       lastFrame = now;
+      const frameStart = performance.now();
 
       const t = (now - start) * 0.001;
 
@@ -861,7 +905,23 @@ export function ParticleSculpture({
 
       gl.drawArrays(gl.POINTS, 0, particleCount);
 
-      rafId = requestAnimationFrame(render);
+      const frameElapsed = performance.now() - frameStart;
+      const gapSinceLast = prevCompletedAt > 0 ? frameStart - prevCompletedAt : 16;
+      prevCompletedAt = performance.now();
+
+      // If WebGL rendering saturates the main thread/compositor, drop DPR to 1.0 and yield to the event loop
+      if (frameElapsed > 24 || gapSinceLast > 90) {
+        slowFrames++;
+        if (slowFrames >= 3 && dprCap > 1.0) {
+          dprCap = 1.0;
+          updateSize();
+          slowFrames = 0;
+        }
+        scheduleNextFrame(isSoftware ? 45 : 24);
+      } else {
+        slowFrames = Math.max(0, slowFrames - 1);
+        scheduleNextFrame(0);
+      }
     };
 
     const startLoop = () => {
@@ -874,6 +934,10 @@ export function ParticleSculpture({
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
+      }
+      if (cooldownTimer !== null) {
+        clearTimeout(cooldownTimer);
+        cooldownTimer = null;
       }
     };
 
@@ -900,12 +964,20 @@ export function ParticleSculpture({
     };
     const onContextRestored = () => {
       contextLost = false;
+      // Defer loop start until after hydration/timer commits so initial UI never blocks
+    cooldownTimer = setTimeout(() => {
+      cooldownTimer = null;
       startLoop();
+    }, 32);
     };
     canvas.addEventListener("webglcontextlost", onContextLost);
     canvas.addEventListener("webglcontextrestored", onContextRestored);
 
-    startLoop();
+    // Defer loop start until after hydration/timer commits so initial UI never blocks
+    cooldownTimer = setTimeout(() => {
+      cooldownTimer = null;
+      startLoop();
+    }, 32);
 
     return () => {
       disposed = true;

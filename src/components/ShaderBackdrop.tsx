@@ -126,6 +126,17 @@ export function ShaderBackdrop({
     });
     if (!gl) return;
 
+    let isSoftware = false;
+    try {
+      const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+      const renderer = dbg
+        ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "")
+        : String(gl.getParameter(gl.RENDERER) || "");
+      isSoftware = /swiftshader|llvmpipe|software|subzero|basic render/i.test(renderer);
+    } catch {
+      isSoftware = false;
+    }
+
     const compile = (type: number, src: string) => {
       const sh = gl.createShader(type);
       if (!sh) return null;
@@ -180,11 +191,13 @@ export function ShaderBackdrop({
     const curB = [...targetColors.current.b];
 
     let rafId = 0;
+    let cooldownTimer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
     let isVisible = true;
     let contextLost = false;
     const start = performance.now();
     let lastFrame = 0;
+    const minInterval = isSoftware ? 66 : 30;
 
     const drawFrame = (now: number, snap = false) => {
       if (disposed || contextLost) return;
@@ -211,7 +224,7 @@ export function ShaderBackdrop({
 
     const updateSize = () => {
       if (disposed || contextLost) return;
-      const scale = 0.4;
+      const scale = isSoftware ? 0.22 : 0.4;
       const w = Math.max(1, Math.floor(canvas.clientWidth * scale));
       const h = Math.max(1, Math.floor(canvas.clientHeight * scale));
       if (canvas.width !== w || canvas.height !== h) {
@@ -231,10 +244,21 @@ export function ShaderBackdrop({
         rafId = 0;
         return;
       }
-      // Slow ambient silk motion renders identically at ~30fps with half the GPU load
-      if (now - lastFrame >= 30) {
+      if (now - lastFrame >= minInterval) {
         lastFrame = now;
+        const t0 = performance.now();
         drawFrame(now);
+        const elapsed = performance.now() - t0;
+        if (elapsed > 20) {
+          rafId = 0;
+          if (cooldownTimer === null) {
+            cooldownTimer = setTimeout(() => {
+              cooldownTimer = null;
+              startLoop();
+            }, 50);
+          }
+          return;
+        }
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -252,6 +276,10 @@ export function ShaderBackdrop({
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
+      }
+      if (cooldownTimer !== null) {
+        clearTimeout(cooldownTimer);
+        cooldownTimer = null;
       }
     };
 
